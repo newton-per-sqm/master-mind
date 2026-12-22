@@ -1,0 +1,23 @@
+{
+  "name": "master-mind",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A direct WebRTC table for How to be a Hero",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "lan": "node server.js --lan",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/table.js",
+    "test:blocked": "node test/blocked.js",
+    "test:android": "node test/table.js --android"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
