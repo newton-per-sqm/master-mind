@@ -90,16 +90,7 @@ export function sheetView(seats) {
     draw(el('sheetGrid'), members)
     if (extra && !extra.closed) draw(extra.document.getElementById('sheetGrid'), members)
   }
-  function show(sheets) {
-    el('tablePanel').hidden = sheets
-    el('sheetPanel').hidden = !sheets
-    el('tableTab').setAttribute('aria-pressed', String(!sheets))
-    el('sheetTab').setAttribute('aria-pressed', String(sheets))
-    if (sheets) render()
-  }
   el('tabs').hidden = false
-  el('tableTab').onclick = () => show(false)
-  el('sheetTab').onclick = () => show(true)
   el('popout').onclick = () => {
     if (extra && !extra.closed) return extra.focus()
     extra = window.open('', '_blank')

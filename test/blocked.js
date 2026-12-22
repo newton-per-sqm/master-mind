@@ -23,6 +23,7 @@ try {
     })
   }
   await gm.goto('http://127.0.0.1:' + server.address().port)
+  await gm.locator('#tableTab').click()
   await gm.locator('#invite').waitFor()
   await guest.goto(await gm.locator('#link').inputValue())
   await guest.locator('#join').click()

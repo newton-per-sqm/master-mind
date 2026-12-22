@@ -1,3 +1,47 @@
+# Phase two verification
+
+Local test on 22 December 2026 using Node.js 26.13.1, Chromium via Playwright, Android 16 API 36 x86_64 and a disposable emulator. The Android tests used the same private LAN address as the GM browser. No TURN relay or external STUN service was configured.
+
+## Reproduce
+
+After `npm ci` and `npx playwright install chromium --only-shell` run the following commands in master-mind.
+
+```sh
+npm test
+npm run test:adventure
+npm run test:initiative
+npm run test:browser
+npm run test:blocked
+npm run test:recovery
+```
+
+For the Android checks, use a disposable emulator with the built-in Mara Falk example first in the character list. Set `ANDROID_SERIAL` and `TEST_HOST` as described below, with adb on PATH. The mixed test changes HP temporarily, stores rolls and checks the contents of a GM backup. Install version 0.5.0 before testing the upgrade.
+
+```sh
+adb install -r Hero-Dossier-0.5.0.apk
+npm run test:legacy
+adb install -r Hero-Dossier-0.6.0.apk
+npm run test:mixed
+npm run test:sheets
+```
+
+## Results
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| Rules, storage format and protocol | PASS | 17 Node tests. Includes scoped initiative, early and late sheet updates, merged HP, group duplication, turn persistence, critical hits and parry limits. |
+| Paper adventure | PASS | No lobby during preparation or combat. Entered 38, 64 and 4 + 7, confirmed 13 damage, undid and reapplied once. Restored at Wolf 2 with the parry spent, a second attack queued and no copied player HP. |
+| Editor and storage | PASS | Created a custom group with a second attack, shared state across scenes, reordered and removed scenes. Checked a mobile-width restore in a fresh profile, stale tab, rejected file and simulated write failure. |
+| Direct browser initiative | PASS | Two guest pages. Only the selected guest received the initial prompt. Ties, late entry, cancellation, delayed duplicate responses and manual completion on disconnect worked. |
+| Hero Dossier 0.5.0 | PASS | The previously released app remained connected, shared its sheet and sent an ordinary initiative roll. The GM assigned the total once. |
+| Hero Dossier 0.6.0 | PASS | Installed the signed release over 0.5.0. Verified matching signing certificates. The GM, two guest pages, Android and a paper seat shared the encounter. Signaling and STUN stopped before initiative. Android sent a digital roll and the selected browser guest reported a physical D10. The GM assigned a browser damage roll once. |
+| Live encounter | PASS | Split the pack across two targets. Withdrawing sharing closed the attack preview and removed HP. Restoring sharing and recording a five-point hit on Android reconciled HP without double damage. No guest names, copies of live sheets or request secrets appeared in the exported run. |
+| Existing connection checks | PASS | Normal rolls, simulated blockage, temporary interruption, background screen-off check and revoking the separate sheet window passed. |
+| Android builds | PASS | Debug and release each passed 23 JVM tests. Eight instrumentation tests passed on the debug app. Both lint runs reported 0 errors and 11 warnings. |
+| Hardware and wider networks | NOT TESTED | No physical phone, extended idle period, separate internet connections or browsers other than Chromium. |
+
+The browser tests capture local screenshots under ignored `artifacts/`. Playwright test downloads and invitation screenshots can contain private information.
+
 # Phase one verification
 
 ## Reproduce the tests

@@ -2,6 +2,8 @@ import { sheetView, validSheet } from './sheets.js'
 import qrcode from './qrcode.js'
 import { iceServers, selectedPath, validDescription } from './direct.js'
 import { validateRoll, formatRoll } from './rolls.js'
+import { validPrompt } from './combat.js'
+import { workspace } from './workspace.js'
 
 const el = id => document.getElementById(id)
 const host = location.pathname !== '/join'
@@ -9,6 +11,22 @@ const seats = new Map()
 const invitation = location.hash.slice(1)
 const renderSheets = host ? sheetView(seats) : () => {}
 let lobby, stun = '', check = 0
+let desk, prompt, opened = false
+const initiative = el('initiative')
+
+function show(view) {
+  for (const key of ['adventure','table','sheet']) {
+    el(key+'Panel').hidden = key !== view
+    el(key+'Tab').setAttribute('aria-pressed', String(key === view))
+  }
+  document.body.classList.toggle('adventures', view === 'adventure')
+  const library = view === 'adventure'
+  el('heading').textContent = library ? 'Adventure library' : 'Your table'
+  el('subtitle').textContent = library ? 'Prepare a story or pick up where you left off.' :
+    'Invite your party, follow rolls and watch character stats.'
+  if (view === 'table' && !opened) { opened = true; openLobby() }
+  if (view === 'adventure') desk?.refresh()
+}
 
 function render() {
   const members = [...seats.values()].filter(p => p.admitted)
@@ -19,6 +37,7 @@ function render() {
   el('roll').disabled = members.some(p => p.pending || p.recovering)
   el('throw').disabled = members.some(p => p.recovering)
   renderSheets()
+  desk?.refresh()
   if (!host) {
     const active = [...seats.values()].some(p => !p.done)
     el('leave').hidden = !active
@@ -117,6 +136,7 @@ class Seat {
   end(reason) {
     if (this.done) return
     this.done = true
+    if (!host) { prompt = null; initiative.hidden = true }
     this.sheet = null
     clearTimeout(this.recoveryTimer)
     this.admitted = false
@@ -159,11 +179,14 @@ class Seat {
     }
     throw new Error('Direct route could not be verified.')
   }
-  async send(data) {
-    try {
+  send(data) {
+    // Keep cancellation and replacement prompts ordered through route checks.
+    this.outgoing = (this.outgoing || Promise.resolve()).then(async () => {
+      if (this.done) return
       await this.verify()
       this.channel.send(JSON.stringify(data))
-    } catch (error) { this.end(error.message) }
+    }).catch(error => this.end(error.message))
+    return this.outgoing
   }
   bind(channel) {
     this.channel = channel
@@ -176,7 +199,7 @@ class Seat {
         this.state('Waiting')
         const ice = this.pc.sctp?.transport?.iceTransport
         ice?.addEventListener('selectedcandidatepairchange', () => this.verify().catch(e => this.end(e.message)))
-        if (!host) await this.send({ type: 'hello', client: 'Browser', name: el('name').value.trim() })
+        if (!host) await this.send({ type: 'hello', client: 'Browser', name: el('name').value.trim(), initiativeVersion: 1 })
         this.timer = setTimeout(() => this.end('Admission timed out.'), 120000)
       } catch (error) { this.end(error.message) }
     }
@@ -196,13 +219,31 @@ class Seat {
         if (host && !this.client && msg.type === 'hello' && ['Browser', 'Hero Dossier'].includes(msg.client) &&
             typeof msg.name === 'string' && msg.name.trim() && msg.name.length <= (msg.client === 'Hero Dossier' ? 80 : 32)) {
           this.client = msg.client
+          this.initiative = msg.initiativeVersion === 1
+          this.name = msg.name
           this.row.dataset.client = msg.client
           this.field('h3').textContent = msg.name
           this.field('.actions').hidden = false
           this.field('small').textContent = this.client + ' · ' + this.field('small').textContent
           this.state('Pending')
         } else if (!host && !this.admitted && msg.type === 'welcome') {
+          this.initiative = msg.initiativeVersion === 1
           this.admit()
+        } else if (!host && this.admitted && this.initiative && validPrompt(msg) &&
+            ['initiative','cancelInitiative'].includes(msg.type)) {
+          if (msg.type === 'initiative') {
+            prompt = { request: msg.request, encounter: msg.encounter }
+            initiative.elements.die.value = ''
+            initiative.elements.modifier.value = '0'
+            initiative.querySelector('button').textContent = 'Roll initiative'
+            initiative.hidden = false
+            initiative.elements.actionValue.focus()
+          } else if (prompt?.request === msg.request && prompt.encounter === msg.encounter) {
+            initiative.hidden = true
+            prompt = null
+          }
+        } else if (host && this.admitted && this.initiative && msg.type === 'initiativeResult') {
+          if (desk?.reply(this,msg) && !msg.declined) logInitiative(this.name,msg)
         } else if (!host && this.admitted && msg.type === 'check' && Number.isSafeInteger(msg.id) && msg.id > (this.last || 0)) {
           this.last = msg.id
           const value = roll()
@@ -212,9 +253,11 @@ class Seat {
                    (msg.sheet === null || validSheet(msg.sheet))) {
           this.sheet = msg.sheet
           renderSheets()
+          desk?.refresh()
         } else if (host && this.admitted && msg.type === 'roll' && validateRoll(msg, this.sequence)) {
           this.sequence = msg.id
           logRoll(this.field('h3').textContent, msg)
+          desk?.receiveRoll(this, msg)
         } else if (host && this.admitted && this.pending && msg.type === 'result' &&
                    msg.id === this.pending && Number.isInteger(msg.value) && msg.value >= 1 && msg.value <= 100) {
           this.pending = null
@@ -235,7 +278,7 @@ class Seat {
     this.admitted = true
     this.field('.actions').hidden = true
     this.state('Connected', 'connected')
-    if (host) this.send({ type: 'welcome', sheetVersion: 1 })
+    if (host) this.send({ type: 'welcome', sheetVersion: 1, initiativeVersion: this.initiative ? 1 : 0 })
     render()
   }
   request(id) {
@@ -359,9 +402,38 @@ el('copy').onclick = async () => {
   setTimeout(() => { el('copy').textContent = 'Copy' }, 1800)
 }
 
+function logInitiative(name, msg) {
+  logRoll(name, { name: msg.physical ? 'Initiative · Physical' : 'Initiative',
+    value: msg.value, dice: [msg.die], bonus: msg.action + msg.modifier, outcome: 'RESULT', sides: 10 })
+}
+
 if (host) {
-  openLobby()
+  for (const view of ['adventure','table','sheet']) el(view+'Tab').onclick = () => show(view)
+  show('adventure')
+  desk = await workspace(seats,roll,show)
 } else {
+  initiative.elements.die.oninput = () => {
+    initiative.querySelector('button').textContent = initiative.elements.die.value ? 'Send result' : 'Roll initiative'
+  }
+  function answer(declined) {
+    const seat = seats.get('host')
+    if (!prompt || !seat?.admitted) return
+    const msg = { type: 'initiativeResult', ...prompt, declined }
+    if (!declined) {
+      const { actionValue, modifier, die } = initiative.elements
+      msg.action = Number(actionValue.value)
+      msg.modifier = Number(modifier.value)
+      msg.physical = !!die.value
+      msg.die = msg.physical ? Number(die.value) : roll(10)
+      msg.value = msg.die + msg.action + msg.modifier
+      logInitiative(el('name').value.trim(), msg)
+    }
+    prompt = null
+    initiative.hidden = true
+    seat.send(msg)
+  }
+  initiative.onsubmit = event => { event.preventDefault(); answer(false) }
+  el('decline').onclick = () => answer(true)
   el('role').textContent = 'Player'
   el('heading').textContent = 'Join a table'
   el('subtitle').textContent = 'Connect directly to the game master.'

@@ -1,27 +1,45 @@
 # master-mind
 
-A web table for the game master of a How to be a Hero session. The [product plan](GM_WEB_APP_PLAN.md) describes the longer-term adventure editor, party, NPC and combat tools. This prototype implements **phase one** — admission, direct WebRTC connections and a live roll feed for Hero Dossier and browser players. The optional character view displays updates from Hero Dossier.
+A local adventure library and direct WebRTC table for the game master of a How to be a Hero session. Prepare scenes, play with physical or digital dice, and run combat with Hero Dossier, browser players and paper seats. See the [product roadmap](GM_WEB_APP_PLAN.md) and [phase 2 design](PHASE_2.md).
 
-## Try a table
+## Start the app
 
-Use Node.js 22 or newer and npm. On the game master's computer, join the same trusted Wi-Fi as the players and run the following commands.
+Install Node.js 22 or newer and npm. In the extracted master-mind folder or a checkout of this version, run the following commands.
 
 ```sh
-git clone https://github.com/newton-per-sqm/master-mind.git
-cd master-mind
 npm ci
-npm run lan
+npm start
 ```
 
-Open the **address printed in the terminal** on the GM computer. Keep this tab open. Each visit to the root page creates a different table. If the computer has several private IPv4 addresses, choose the one on the players' network, for example `HOST=192.168.1.25 npm run lan`. The app serves the page and lobby over TCP and provides local address discovery over UDP on port 8787. Choose a different port with `PORT`. The discovery responder only answers clients on the same private subnet. Set `STUN_URL` to an empty string to disable it.
+Open [the local GM screen](http://127.0.0.1:8787/). The library starts with no lobby. After installing dependencies, local preparation and paper play work without internet. Keep the local process running to open or reload the page.
 
-For a single-computer browser test, use `npm start` instead and open [the loopback GM screen](http://127.0.0.1:8787/). The invitation uses the page's origin. A loopback link only works on that same computer.
+For phones on the same trusted Wi-Fi, start with `npm run lan` in place of `npm start`. Open the **printed LAN address** on the GM computer before inviting players. Choose a private interface with `HOST=192.168.1.25 npm run lan` when needed. The HTTP server and local address discovery use TCP and UDP port 8787 by default. Override with `PORT`. Set `STUN_URL` to an empty string to disable address discovery.
+
+## Prepare and play
+
+1. Select **Play example → The forest path** for the three-wolf encounter. To prepare your own game, use **New adventure**, choose a template or a one-shot and save. **Start run** creates an independent copy of a template. Choose a campaign to group runs. **Details** edits the session notes and preferred dice source.
+2. Use **Edit scene** for public text, private clues, GM notes, checks, the starting scene and linked exits. **Player preview** is a local view of the public text. It sends nothing. Reorder scenes with the arrows. Duplicating a scene retains links to its NPCs.
+3. Choose **+ NPC or group**. Increase the member count for a group and enable **Combatant** for HP and attacks. Use **From library** to link the same characters across scenes or copy them independently. **Members** expands a group. Use **Sheet** to change one member, or **Damage / heal** to apply manual damage, local dice or one unused player roll.
+4. Choose **+ Paper player** or **Invite party**. For an unprepared session, **Quick table** opens the same live controls. Use **Adventures** to return without dropping connections.
+5. Choose **Start combat**. Select the players and scene NPCs, then **Request initiative**. Hero Dossier 0.6.0 and current browser clients prompt the selected players. Each can roll, enter a physical D10 or decline. Use **Enter / roll** for a paper player, an older client, a declined roll or a lost connection. A 0.5.0 user can roll Initiative on the character sheet and the GM can assign that total once.
+6. Roll individually or select **Roll for selected NPCs**. Review D10 + Action + modifier, use **Tie ↑** for equal totals and confirm **Start round 1**. **Add participants** can defer a late arrival to the next round. **Next turn** advances the round and refreshes parries when the order wraps.
+7. Use **Assign attacks** and select a shared target or individual targets. Use **Resolve** on the attacker's turn. Enter physical dice or use the roll buttons. A parry may use shared skills or an assigned player roll. Check trait effects with the player. **Final total** already includes all modifiers. **Confirm action** updates the encounter only. Players record HP on their own sheets. Review a mismatch under **Seat**. **Undo last attack** is available while its previous values remain in memory.
+
+## Save and resume
+
+The library saves in IndexedDB in the GM's browser. Wait for **Saved** before closing. A different browser profile, host address or port opens a different library. Export a **GM backup** before switching from localhost to LAN, moving devices or clearing browser data. **Export template** saves reusable starting content. Both file types contain private GM information. **Restore backup** checks the version, fields, references and 5 MiB limit, then creates a separate copy. A stale tab cannot overwrite a newer revision.
+
+Runs remember scenes, clues, NPCs, local seat labels, confirmed initiative, rounds, turns, queued attacks and damage decisions. Connections, invitation secrets, player roll history, live sheets and current player HP are transient. When returning, use **Seat** to re-enter current values or link each returning connection explicitly. The player chooses whether to share again. Request missing initiative results individually. Confirmed damage is never replayed.
+
+## Invite the party
+
+Open **Table & rolls**. The first visit opens a temporary lobby. A localhost invitation only works on that computer.
 
 1. Share the same QR code or link with the group. The browser join screen asks for a display name. In [Hero Dossier 0.5.0 or later](https://github.com/newton-per-sqm/hero-dossier/releases/latest), open **Campaigns → Join master-mind**, scan the QR code or paste the link, check the selected character and tap **Join table**. The selected character supplies the display name. Scanning with a regular phone camera opens the browser player.
 2. Select **Admit** for each expected player. Each admitted seat has a separate connection to the GM. The candidate types under each seat identify the direct network path.
 3. Select **Close lobby** when the group is seated. Existing connections stay open. **Open lobby** creates a fresh invitation for additional players. An open invitation expires after 15 minutes.
 4. Use **Request test rolls** for an automatic D100 round trip. Then have players roll for themselves. Browser players choose a die and use **Roll & share**. Android players return to the app and use the ordinary dice screen or a character sheet.
-5. The GM sees the most recent 100 player rolls, newest first. Other players see only their own browser rolls. Automatic test responses stay separate. **Leave table** stops sharing. Closing or refreshing the GM tab ends this in-memory game.
+5. The GM sees the most recent 100 player rolls, newest first. Other players see only their own browser rolls. Automatic test responses stay separate. **Leave table** stops sharing. Closing or refreshing the GM tab ends the live connections. Saved runs remain in the library.
 
 ## Finding a table over Wi-Fi
 
@@ -53,8 +71,8 @@ Limit access to your group. Use plain HTTP only on a trusted local network. Clos
 - After the direct hello and GM approval, players can publish new rolls. The GM uses the admitted seat's display name, checks the sequence number, die ranges and arithmetic, and displays the individual dice, modifier, total, target and outcome where applicable. These are player-reported rolls. The prototype does not independently verify random generation or character abilities.
 - Hero Dossier shares roll labels, which can include custom skill, disadvantage or weapon names. Optional character updates go only to the admitted player’s GM. Character files, notes, secrets, portraits, internal identifiers and past rolls are excluded. There is no automatic replay after a disconnect.
 
-A restrictive router, isolated Wi-Fi or an unresolved browser mDNS address can prevent a direct connection. Try the same non-isolated network or a trusted STUN endpoint. During a temporary disconnect the table waits up to 30 seconds for the direct route to return. A late test roll does not remove a player. A closed or failed channel ends the session for that seat. Rejoin using a fresh invite if necessary. Automatic reconnection and campaign persistence are future work.
+A restrictive router, isolated Wi-Fi or an unresolved browser mDNS address can prevent a direct connection. Try the same non-isolated network or a trusted STUN endpoint. During a temporary disconnect the table waits up to 30 seconds for the direct route to return. A late test roll does not remove a player. A closed or failed channel ends the session for that seat. Rejoin using a fresh invite if necessary. Rebind the connection to a saved seat manually.
 
 ## Verification
 
-See [phase one test results](TESTING.md) for the setup, commands and limitations.
+See [test results](TESTING.md) for the setup, commands and limitations.

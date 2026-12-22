@@ -41,6 +41,7 @@ try {
   gm = await browserPage()
   guest = await browserPage()
   await gm.goto('http://' + host + ':' + server.address().port)
+  await gm.locator('#tableTab').click()
   await gm.locator('#invite').waitFor()
   const invitation = await gm.locator('#link').inputValue()
   await guest.goto(invitation)

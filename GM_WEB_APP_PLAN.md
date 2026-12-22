@@ -1,6 +1,6 @@
 # master-mind · Game master web app
 
-Product plan for How to be a Hero. See the [prototype guide](README.md) for the subset implemented in phase one and its limitations. This extends the [Android concept](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/APP_CONCEPT.md) with a separate product for running a game.
+Product plan for How to be a Hero. See the [prototype guide](README.md) for the features implemented through phase two and its limitations. This extends the [Android concept](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/APP_CONCEPT.md) with a separate product for running a game.
 
 ## Agreed direction
 
@@ -8,6 +8,7 @@ Product plan for How to be a Hero. See the [prototype guide](README.md) for the 
 - Players can join from Hero Dossier on Android or a browser. The entire group uses one link or QR code to request a seat.
 - Each player connects directly to the GM. The GM can see new player rolls in a live session feed. A service may coordinate joining. No server relays gameplay, even as a fallback.
 - The GM can configure the adventure. The same tools support an ongoing campaign and a standalone adventure.
+- Scenes organize short NPC sheets and groups. The GM chooses who enters combat, requests initiative from those players and resolves NPC attacks using available character data. Digital and physical dice can be mixed throughout play.
 
 The following design and milestones are proposals. In particular, account-free play, local storage, the exact rule options and the initial group size are working assumptions.
 
@@ -47,7 +48,7 @@ The GM can improvise, skip a scene, return to it or change the next encounter du
 
 Provide a scene list with reorder, duplicate and link actions. Flag missing references and offer a player preview before release. Support plain text and limited-size images first. An adventure can start with one scene. No graph editor or scripting language is required.
 
-Proposed settings include character admission, the starting skill budget, hit points (LP), optional traits and disadvantages, when to refill inspiration points (GBP), roll visibility and permission to use physical dice. Show deviations from the selected ruleset before players share their characters. Preview the effects of a rule change on the current party before applying it. Editing a template leaves existing games intact.
+Proposed settings include character admission, the starting skill budget, hit points (LP), optional traits and disadvantages, when to refill inspiration points (GBP), roll visibility and the default dice source. Allow a different source for each roll. Show deviations from the selected ruleset before players share their characters. Preview the effects of a rule change on the current party before applying it. Editing a template leaves existing games intact.
 
 ### Run a session
 
@@ -57,11 +58,11 @@ On a laptop, keep scenes and the party visible while the center changes between 
 | --- | --- |
 | GM screen | Read the current scene, consult private notes, mark clues, release a handout to selected recipients, roll secretly and jump to a linked scene |
 | Party | See connection state, LP, GBP by aptitude, conditions and agreed skills. Request one or several checks and distinguish pending, completed and disconnected players. |
-| NPCs | Create a name, motivation and two skills in seconds. Add LP, Handeln, weapons and private information as needed. Duplicate opponents with independent combat state. |
-| Combat | Add participants, roll or enter initiative, resolve ties manually, mark surprise, advance turns, track parries, confirm damage or healing and undo a mistake. Keep hidden enemies out of the public order. |
+| NPCs | Browse short sheets by scene with the current scene expanded. Create a name, motivation and two skills. Add LP, Handeln and attacks as needed. Expand a group to manage each member independently. |
+| Combat | Select players and NPCs, request initiative, record physical dice and resolve ties. Advance turns, assign NPC targets, track parries, confirm damage or healing and undo a mistake. Keep hidden enemies out of the public order. |
 | Journal | Capture milestones and GM notes. Preview the player recap separately and release only selected entries. |
 
-An encounter can start from the current scene without rebuilding the party. Use W10 plus Handeln for initiative, skip surprised participants in round one, and refresh parry availability once per new round. Show rule effects and let the GM confirm the outcome. The GM may correct a decision with a recorded reason.
+In [phase 2 combat](PHASE_2.md#starting-combat-with-selected-players), the GM selects participants from the current scene and party. Only selected players receive initiative prompts on compatible clients. Roll D10 plus Action (Handeln) and any agreed modifier once per combat. The GM confirms the order, advances turns and refreshes parries with each new round. Use shared or manually entered values to [resolve NPC attacks](PHASE_2.md#resolving-an-npc-attack). Keep confirmed HP changes in the GM's encounter until players record them on their own sheets. Phase 4 adds shared combat views and automatically skips surprised participants in round one.
 
 ## Connecting the group
 
@@ -75,7 +76,7 @@ During play        Android player A  <──────>  GM browser
                    Android player C  <──────>  GM browser
 ```
 
-1. **Invite.** Create an expiring room with a random group invitation and a separate GM credential. The shared HTTPS URL opens a verified [Android App Link](https://developer.android.com/training/app-links/about) when supported. Provide a browser entry point outside the app-link path, plus pasting the link into Android. No camera access is required inside the app.
+1. **Invite.** Create an expiring room with a random group invitation and a separate GM credential. The shared HTTPS URL opens a verified [Android App Link](https://developer.android.com/training/app-links/about) when supported. Provide a browser entry point outside the app-link path, plus pasting the link into Android. Camera access is optional and used only when the player chooses to scan a QR code.
 2. **Establish each connection.** A small HTTPS/WSS lobby matches a joining peer to the host and exchanges offers, answers and ICE candidates. Isolate simultaneous joins by connection ID and limit outstanding requests. Keep only short-lived routing state in memory. The lobby never receives characters, campaign titles or game actions. Keep invitation secrets and connection descriptions out of logs. [WebRTC signaling](https://webrtc.org/getting-started/peer-connections) is separate from the data channel.
 3. **Require a direct path.** Allow local candidates and STUN address discovery during setup. Configure no TURN servers. Reject relay candidates in both session descriptions and incremental updates. Verify both ends of the selected pair before sending game data and whenever the path changes. Pause if the path is unknown or relayed. The [WebRTC transport policy](https://www.w3.org/TR/webrtc/#rtcicetransportpolicy-enum) has no dedicated direct-only switch. Verify the behavior on Android and in each supported browser.
 4. **Admit.** After a direct connection exists, exchange only a join request and compatibility information until the GM accepts. Bind a seat to that connection. A shared invite never authorizes acting as another player. The player then confirms their character preview.
@@ -113,20 +114,20 @@ Use the same visibility rules for live events, snapshots, journals, assets and r
 | [Android model](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/main/java/de/heldenakte/htbah/Model.kt) and [store](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/main/java/de/heldenakte/htbah/Store.kt) use a local campaign ID. Export clears it and import creates a new hero ID. | Define separate campaign membership, seat and session IDs. Keep a local mapping to a hero. Never use a character name, file ID or shared link as proof of seat ownership. |
 | The version 1 character file can include private notes, secrets and earlier rolls. | Parse the file locally for browser players. Build an explicit list of permitted fields for live sharing. Mirror [import validation](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/main/java/de/heldenakte/htbah/CharacterImport.kt) and test malformed files. |
 | [Android rules](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/main/java/de/heldenakte/htbah/Rules.kt) and [tests](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/test/java/de/heldenakte/htbah/RulesTest.kt) cover rounding, critical ranges, traits, LP and GBP. | Version the network protocol independently of character files and rules. Run identical example inputs through Kotlin and the web app. Reject incompatible major versions before play. |
-| The [Android manifest](https://github.com/newton-per-sqm/hero-dossier/blob/52c52bffddb3f5b143bd96e692cb6d3aa2a3e99b/app/src/main/AndroidManifest.xml) currently has no network permission or join link. | Add a player-only join flow and a WebRTC client in a later implementation step. Plan [network permissions](https://developer.android.com/develop/connectivity/network-ops/connecting) and test [local network access](https://developer.android.com/privacy-and-security/local-network-permission) for the target SDK. Existing solo play stays offline. |
+| [Hero Dossier 0.5.0](https://github.com/newton-per-sqm/hero-dossier/releases/tag/v0.5.0) supports direct WebRTC, QR scanning, Wi-Fi discovery, player-initiated rolls and optional live sheets. | Keep these flows working during scene navigation. Negotiate initiative prompts with updated clients. Assign existing rolls manually for older clients. A saved adventure never restores a player's consent to share. Solo play stays offline. |
 
-Proposed implementation boundaries are a standalone TypeScript web app with GM and player routes, a small separately deployable signaling service, an Android player adapter and shared versioned message examples. Cache the web interface after the first HTTPS visit for [offline preparation](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers). Keep the game logic independent of both the interface and the transport. Decide on the Android WebRTC dependency after the connection trial.
+The current implementation uses JavaScript modules for the GM and browser player, a Node.js lobby and a native Android WebRTC client. Keep adventure logic independent of the interface and transport. A future option is caching the web interface after the first HTTPS visit for [offline preparation](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers).
 
 ## Delivery order and acceptance
 
-Each milestone ends with a playable or testable outcome. The first public version includes both client types.
+Each milestone ends with a playable or testable outcome. The first public version includes both client types. The [phase 2 plan](PHASE_2.md) describes the GM workflow, save boundaries and acceptance checks for preparing, running and resuming an adventure.
 
 | Step | Work | Evidence needed to proceed |
 | --- | --- | --- |
 | 1 · Direct connection trial | Minimal host page, temporary lobby, one Android player and one browser player | Both join concurrently via the same invitation. Verify non-relay candidate pairs on both ends. Close signaling and exchange actions. Block the direct path and confirm a clear failure with no fallback. |
-| 2 · Prepare and resume | Adventure editor, scenes, NPC templates, local saves, backup and player preview | Build the ferry scene, duplicate a run, change one copy and restore it from an export. The other run stays intact. |
+| 2 · Run an adventure | Adventure editor, scene-based NPC sheets and groups, targeted initiative, mixed dice, GM-managed combat, player preview, local saves and backup | Select two of three players for a fight with wolves. Check who receives prompts, confirm the order and resolve attacks with mixed dice. Restore the encounter without replaying damage or altering another run. |
 | 3 · Play a scene | Character selection, group overview, checks, recipient-specific reveals and reconnect | An Android hero and a browser hero resolve the same check. Only Mara receives the ticket, including after both players rejoin. Inspect actual messages for private data. |
-| 4 · Run combat | Initiative, surprise, parry, damage, healing, unconsciousness and corrections | Run two rounds, apply a duplicate action once, interrupt the host mid-turn and resume without resetting the turn, LP or GBP. |
+| 4 · Synchronize combat | Player combat views, surprise, automatic turn progression and synchronized actions and corrections | Run two rounds with a surprised participant. Check each player's visible order, apply duplicate actions once and resume mid-turn without resetting the turn, LP or GBP. |
 | 5 · Finish a campaign evening | Recap, player-approved updates, fresh invitation, browser and device tests | Run a complete session with one GM and four mixed players. Resume on another evening with the original seats. Confirm old invitations fail and standalone Android play still works. |
 
 For the first trial, test a real phone and laptop on the same Wi-Fi, separate networks with a viable direct path, and a network that blocks direct traffic. Check mobile backgrounding, browser reload, stale links, conflicting seat claims, denied local access and simultaneous joins. Record the OS, client, network type, selected path and outcome without storing invitation tokens or peer addresses.

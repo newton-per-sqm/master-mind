@@ -6,6 +6,7 @@
   <title>master-mind · How to be a Hero</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/workspace.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -50,9 +51,16 @@
       <p id="subtitle">Invite your party, follow rolls and watch character stats.</p>
     </section>
     <nav id="tabs" aria-label="Table views" hidden>
+      <button id="adventureTab" aria-pressed="false" aria-controls="adventurePanel">Adventures</button>
       <button id="tableTab" aria-pressed="true" aria-controls="tablePanel">Table &amp; rolls</button>
       <button id="sheetTab" aria-pressed="false" aria-controls="sheetPanel">Character sheets <span id="sheetCount">0</span></button>
     </nav>
+    <div id="adventurePanel" hidden>
+      <div id="save" role="status"></div>
+      <div id="workspace"></div>
+      <input id="restore" type="file" accept=".json,application/json" hidden>
+      <dialog id="editor"></dialog>
+    </div>
     <div class="grid" id="tablePanel">
       <section id="host" class="card" hidden>
         <div class="row"><h2>Invitation</h2><span id="status" role="status">Closed</span></div>
@@ -78,6 +86,14 @@
           <button id="join" class="wide">Join table</button>
         </form>
         <p id="guestStatus" role="status"></p>
+        <form id="initiative" hidden>
+          <h3>Initiative requested</h3>
+          <small>Only your GM receives your die, Action, modifier and total.</small>
+          <label>Action (Handeln)<input name="actionValue" type="number" min="0" max="2100000" required></label>
+          <label>Modifier<input name="modifier" type="number" min="-100" max="100" required value="0"></label>
+          <label>Physical D10 · leave blank to roll<input name="die" type="number" min="1" max="10"></label>
+          <div class="actions"><button>Roll initiative</button><button type="button" class="outline" id="decline">Decline</button></div>
+        </form>
         <button id="leave" class="wide outline" hidden>Leave table</button>
       </section>
       <section class="card party">
