@@ -18,7 +18,7 @@ const reorder = (list,index,to) => {
   if (index >= 0 && to >= 0 && to < list.length) list.splice(to,0,list.splice(index,1)[0])
 }
 
-export async function workspace(seats,roll,show) {
+export async function workspace(seats,roll,show,log) {
   let store, book, current, generation = 0, drag
   const root = el('workspace')
   const status = el('save')
@@ -28,7 +28,7 @@ export async function workspace(seats,roll,show) {
   try { store = await openLibrary() } catch { failure('Storage unavailable. Export before closing.') }
   const data = store?.data ?? empty
   const { books, campaigns } = data
-  const combat = battle({ seats, roll, change, draw, getBook: () => book, scene: () => current })
+  const combat = battle({ seats, roll, change, draw, log, previousHP, getBook: () => book, scene: () => current })
   const run = () => book?.type === 'run'
   const active = () => byId(book.scenes,book.current)
   const order = () => books.slice().sort((a,b) => b.updated-a.updated)

@@ -1,3 +1,18 @@
+# Interactive combat verification
+
+Local checks on 22 December 2026 with master-mind 0.3.0, Hero Dossier 0.7.0, Android 16 API 36 x86_64 and Chromium. Install the dependencies as described below. Use `npm run test:initiative` for the browser flow and `npm run test:combat` with the signed 0.7.0 APK on a disposable emulator. The Android command requires `TEST_HOST` and `ANDROID_SERIAL` and fails if the client does not negotiate interactive turns.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| Rules and messages | PASS | 21 Node tests, including wrong-seat, expired, duplicate and invalid target replies, critical damage and the player attack backup format. |
+| Browser turn | PASS | Two guests, one paper seat and the GM. A request to parry reached only the defender. The physical D100 and D10s produced 13 incoming damage. The player chose Wolf 2 and a knife from a two-target list on a 390 px viewport. The GM reduced the proposed 11 to 8. Undo restored the NPC. A cancelled digital attack left HP unchanged. |
+| Android and browser | PASS | Closed signaling and the local STUN fixture before combat. The Android user declined a parry, accepted five damage once, selected Wolf 2 and the inventory revolver, rolled and received the GM's decision. A separate player browser and paper participant remained in the same encounter. |
+| Compatibility | PASS | The previously published Hero Dossier 0.6.0 APK stayed connected and used its existing initiative and manual HP flow. The signed 0.7.0 build installed over it. |
+| Android | PASS | Both debug and release builds passed 26 JVM tests each. All eight on-device tests passed on the emulator. Release lint reported zero errors and eleven warnings. |
+| Existing flows | PASS | Paper combat, local backup and restore, direct browser rolls, simulated interruption and recovery. |
+
+Physical Android hardware and separate internet connections were not tested. Weapon values are reported by the player. The GM should review the proposed result before applying it.
+
 # Phase two verification
 
 Local test on 22 December 2026 using Node.js 26.13.1, Chromium via Playwright, Android 16 API 36 x86_64 and a disposable emulator. The Android tests used the same private LAN address as the GM browser. No TURN relay or external STUN service was configured.

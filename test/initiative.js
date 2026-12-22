@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 import { createLobby } from '../server.js'
 import { discovery } from '../discovery.js'
 import { adb, prepare, find, tap, toggleShare, screen } from './device.js'
+import { browserCombat, androidAttack } from './player-combat.js'
 
 const legacy = process.argv.includes('--legacy')
 const android = legacy || process.argv.includes('--android')
@@ -166,12 +167,25 @@ try {
     await gm.waitForFunction(()=>document.querySelector('.hero'))
     await button(gm,'Resolve').click()
     await open.locator('[name=hit]').fill('38')
+    const interactive = await button(open,'Ask player to parry').isVisible()
+    if (process.argv.includes('--interactive')) assert.ok(interactive,'Interactive combat was not negotiated')
+    if (interactive) {
+      await button(open,'Ask player to parry').click()
+      await find(/^(Parry requested|Parade angefordert)$/)
+      await tap(/^(Pass|Passen)$/)
+      await open.getByText('Player declined.').waitFor()
+    }
     await open.locator('[name=dice]').fill('1 2')
     await button(open,'Confirm action').click()
     assert.match(await turn('Mara Falk').innerText(),/Update player sheet/)
+    if (interactive) {
+      await find(/^(5 damage|5 Schaden)$/)
+      await tap(/^(Apply damage|Schaden übernehmen)$/)
+      await gm.getByText(/Applied in Hero Dossier/).waitFor()
+    }
     await tap(/^(Characters|Charaktere)$/)
     await tap(/^(Play|Spielen)$/)
-    await tap(/^−5$/)
+    if (!interactive) await tap(/^−5$/)
     await gm.waitForFunction(old=>document.querySelector('.hero progress').value===old-5,hp)
     assert.match(await turn('Mara Falk').innerText(),new RegExp((hp-5)+' HP'))
     assert.doesNotMatch(await turn('Mara Falk').innerText(),/Update player sheet|conflict/)
@@ -182,12 +196,14 @@ try {
     assert.equal(JSON.parse(data).book.combat.events.at(-1).damage,5)
     await tap(/^\+5$/)
     console.log('PASS split pack, revocation mid-attack, matching HP update and private backup')
+    if (interactive) await androidAttack(gm)
   }
   const outbound=await gm.evaluate(()=>window.outbound)
   const requests=outbound.filter(m=>m.type==='initiative')
   assert.equal(requests.length,android&&!legacy?3:2)
   for(const m of requests) assert.deepEqual(Object.keys(m).sort(),['encounter','request','type'])
   if (!android) {
+    await browserCombat(gm,guest,other)
     // Let a real direct response arrive after a manual replacement.
     await other.evaluate(()=>{
       const send=RTCDataChannel.prototype.send

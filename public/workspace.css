@@ -85,3 +85,17 @@ body:has(#adventureTab) main,body:has(#adventureTab) header {width:min(1220px,94
 #editor.preview .prose {font:21px/1.6 Georgia,serif}
 body:has(#editor.preview[open]) #workspace {visibility:hidden}
 #editor #damagePreview {position:sticky;bottom:0;padding:13px;font-size:14px;box-shadow:0 0 0 6px #fffef9}
+#combatNotice:not(:empty), #playerCombat, .playerAction {padding:16px;border:1px solid #cdb687;border-radius:14px;background:#fff9eb;margin:16px 0}
+#playerCombat h2 {margin-top:5px}
+#playerCombat label {margin:14px 0 6px}
+#playerCombat input,#playerCombat select {width:100%;margin-top:5px;font:400 16px/1.35 system-ui}
+#playerCombat small {margin-top:12px}
+#playerCombat .tick {display:flex;align-items:center;gap:8px;font:500 15px system-ui;letter-spacing:0;text-transform:none}
+#playerCombat .tick input {accent-color:var(--green);width:20px;height:20px;min-height:0;margin:0}
+#playerCombat .columns {display:flex;gap:8px}
+#playerCombat .columns>* {min-width:0;flex:1}
+#playerCombat [role=alert]:empty,#combatNotice:empty {display:none}
+#playerCombat [role=alert] {color:#963622}
+#playerCombat .actions {flex-wrap:wrap}
+.playerAction {background:#fffefa;padding:12px;margin:12px 0 0}
+.playerAction strong {font-size:14px}

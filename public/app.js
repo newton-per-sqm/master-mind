@@ -3,6 +3,8 @@ import qrcode from './qrcode.js'
 import { iceServers, selectedPath, validDescription } from './direct.js'
 import { validateRoll, formatRoll } from './rolls.js'
 import { validPrompt } from './combat.js'
+import { clearCombat, receiveCombat } from './player.js'
+import { attackResult } from './exchange.js'
 import { workspace } from './workspace.js'
 
 const el = id => document.getElementById(id)
@@ -136,7 +138,7 @@ class Seat {
   end(reason) {
     if (this.done) return
     this.done = true
-    if (!host) { prompt = null; initiative.hidden = true }
+    if (!host) { prompt = null; initiative.hidden = true; clearCombat() }
     this.sheet = null
     clearTimeout(this.recoveryTimer)
     this.admitted = false
@@ -199,7 +201,7 @@ class Seat {
         this.state('Waiting')
         const ice = this.pc.sctp?.transport?.iceTransport
         ice?.addEventListener('selectedcandidatepairchange', () => this.verify().catch(e => this.end(e.message)))
-        if (!host) await this.send({ type: 'hello', client: 'Browser', name: el('name').value.trim(), initiativeVersion: 1 })
+        if (!host) await this.send({ type: 'hello', client: 'Browser', name: el('name').value.trim(), initiativeVersion: 1, combatVersion: 1 })
         this.timer = setTimeout(() => this.end('Admission timed out.'), 120000)
       } catch (error) { this.end(error.message) }
     }
@@ -213,12 +215,14 @@ class Seat {
     const handle = async event => {
       if (this.done) return
       try {
-        if (typeof event.data !== 'string' || event.data.length > (this.admitted && this.client === 'Hero Dossier' ? 65536 : 2048)) throw new Error('Invalid message.')
+        const limit = this.admitted && this.client === 'Hero Dossier' ? 65536 : !host && this.combat ? 16384 : 2048
+        if (typeof event.data !== 'string' || event.data.length > limit) throw new Error('Invalid message.')
         const msg = JSON.parse(event.data)
         await this.verify()
         if (host && !this.client && msg.type === 'hello' && ['Browser', 'Hero Dossier'].includes(msg.client) &&
             typeof msg.name === 'string' && msg.name.trim() && msg.name.length <= (msg.client === 'Hero Dossier' ? 80 : 32)) {
           this.client = msg.client
+          this.combat = msg.combatVersion === 1
           this.initiative = msg.initiativeVersion === 1
           this.name = msg.name
           this.row.dataset.client = msg.client
@@ -227,6 +231,7 @@ class Seat {
           this.field('small').textContent = this.client + ' · ' + this.field('small').textContent
           this.state('Pending')
         } else if (!host && !this.admitted && msg.type === 'welcome') {
+          this.combat = msg.combatVersion === 1
           this.initiative = msg.initiativeVersion === 1
           this.admit()
         } else if (!host && this.admitted && this.initiative && validPrompt(msg) &&
@@ -242,6 +247,10 @@ class Seat {
             initiative.hidden = true
             prompt = null
           }
+        } else if (!host && this.admitted && this.combat && msg.type === 'combat') {
+          receiveCombat(this, msg, roll)
+        } else if (host && this.admitted && this.combat && msg.type === 'combatReply') {
+          desk?.combatReply(this, msg)
         } else if (host && this.admitted && this.initiative && msg.type === 'initiativeResult') {
           if (desk?.reply(this,msg) && !msg.declined) logInitiative(this.name,msg)
         } else if (!host && this.admitted && msg.type === 'check' && Number.isSafeInteger(msg.id) && msg.id > (this.last || 0)) {
@@ -278,7 +287,8 @@ class Seat {
     this.admitted = true
     this.field('.actions').hidden = true
     this.state('Connected', 'connected')
-    if (host) this.send({ type: 'welcome', sheetVersion: 1, initiativeVersion: this.initiative ? 1 : 0 })
+    if (host) this.send({ type: 'welcome', sheetVersion: 1, initiativeVersion: this.initiative ? 1 : 0,
+      combatVersion: this.combat ? 1 : 0 })
     render()
   }
   request(id) {
@@ -410,7 +420,16 @@ function logInitiative(name, msg) {
 if (host) {
   for (const view of ['adventure','table','sheet']) el(view+'Tab').onclick = () => show(view)
   show('adventure')
-  desk = await workspace(seats,roll,show)
+  desk = await workspace(seats,roll,show,(peer,msg) => {
+    const parry = msg.kind === 'parry'
+    logRoll(peer.name,{ name:(parry?'Parry':'Attack')+' · '+msg.weapon, value:msg.die,
+      dice:[msg.die], sides:100, target:msg.value, outcome:'RESULT' })
+    if (!parry && msg.dice.length) {
+      const { damage,multiplier } = attackResult(msg)
+      logRoll(peer.name,{ name:'Damage · '+msg.weapon, value:damage, dice:msg.dice,
+        sides:10, bonus:msg.bonus, multiplier, outcome:'RESULT' })
+    }
+  })
 } else {
   initiative.elements.die.oninput = () => {
     initiative.querySelector('button').textContent = initiative.elements.die.value ? 'Send result' : 'Roll initiative'

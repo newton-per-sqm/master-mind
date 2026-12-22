@@ -135,9 +135,9 @@ export function validate(book) {
   if (!c) return
   if (!unique(c.order.map(p => p.id)) || c.order.some(p => !byId(actors,p.id) && !byId(book.players,p.id)) ||
       (c.turn && !byId(c.order,c.turn)) || (!c.round && c.turn)) fail()
-  for (const a of [...c.queue, ...c.events]) {
-    if (!byId(actors,a.actor)?.attacks[a.move] || !byId(book.players,a.target)) fail()
-  }
+  const npcAttack = a => byId(actors,a.actor)?.attacks[a.move] && byId(book.players,a.target)
+  const playerAttack = a => byId(book.players,a.actor) && byId(actors,a.target) && a.move === 0 && !a.parry
+  if (!c.queue.every(npcAttack) || c.events.some(e => !npcAttack(e) && !playerAttack(e))) fail()
   if (c.queue.some(a => !byId(c.order,a.actor) || !byId(c.order,a.target)) ||
       !unique(c.queue.map(a => a.actor)) || c.events.some(e => e.round > c.round)) fail()
 }

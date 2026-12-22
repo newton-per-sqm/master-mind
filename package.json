@@ -1,6 +1,6 @@
 {
   "name": "master-mind",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A direct WebRTC table for How to be a Hero",
   "type": "module",
@@ -13,6 +13,7 @@
     "test:adventure": "node test/adventure.js",
     "test:initiative": "node test/initiative.js",
     "test:mixed": "node test/initiative.js --android",
+    "test:combat": "node test/initiative.js --android --interactive",
     "test:legacy": "node test/initiative.js --legacy",
     "test:blocked": "node test/blocked.js",
     "test:android": "node test/table.js --android",
