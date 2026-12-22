@@ -58,6 +58,7 @@ try {
     await tap(/^(Join table|Tisch beitreten)$/)
     await gm.locator('article[data-client="Hero Dossier"] .accept').click({timeout:30000})
     await find(/^(Connected|Verbunden)$/)
+    if (process.argv.includes('--modes')) await find(/^(Game mode 3 · Connected play|Spielmodus 3 · Digital)$/)
     await toggleShare()
     await gm.waitForFunction(()=>document.querySelector('.hero'))
     console.log('Android direct path:',await gm.locator('article[data-client="Hero Dossier"] small').innerText())
@@ -99,6 +100,12 @@ try {
       await open.locator('[name=method]').selectOption({index:3})
       await button(open,'Apply').click()
     } else {
+      if (process.argv.includes('--modes')) {
+        await find(/^(Roll initiative|Initiative würfeln)$/)
+        await tap(/^(Physical dice|Echte Würfel)$/)
+        await find(/^(Send result|Ergebnis senden)$/)
+        await tap(/^Digital$/)
+      }
       await tap(/^(Roll initiative|Initiative würfeln)$/)
     }
     await button(turn('Mara Falk'),'Correct').waitFor()

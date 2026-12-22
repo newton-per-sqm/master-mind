@@ -53,9 +53,9 @@ select {padding:10px 15px;border:1px solid var(--line);border-radius:11px;font:i
 #feed li {display:flex;align-items:center;gap:14px;padding-top:15px;margin-top:15px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #feed strong {display:block}
 #feed b {min-width:50px;text-align:center;padding:9px;border-radius:10px;background:#e2efe6;color:#19573f;font:600 20px/1.35 Georgia,serif}
-#feed time {margin-left:auto;color:#566860;font-size:13px;font-variant-numeric:tabular-nums}
+#feed time {white-space:nowrap;margin-left:auto;color:#566860;font-size:13px;font-variant-numeric:tabular-nums}
 @media(max-width:940px){.banner svg{right:-75px;opacity:.72}.banner p{max-width:49%}.card{padding:20px}}
-@media(max-width:720px){.grid{grid-template-columns:100%}.banner{padding:22px}.banner svg{opacity:.42;right:-80px}.banner p{max-width:85%}.banner h1{font-size:38px}.brand{font-size:23px}header{padding:18px 4px}header .eyebrow{display:none}.row{gap:7px}.card{padding:17px}footer{flex-wrap:wrap}#empty{padding:30px 6px}#qr svg{width:148px}}
+@media(max-width:720px){.grid{grid-template-columns:100%}.banner{padding:22px}.banner svg{opacity:.42;right:-80px}.banner p{max-width:85%}.banner h1{font-size:clamp(28px,10vw,38px)}.brand{font-size:23px}header{padding:18px 4px}header .eyebrow{display:none}.row{gap:7px}.card{padding:17px}footer{flex-wrap:wrap}#empty{padding:30px 6px}#qr svg{width:148px}}
 #tabs {display:flex;gap:6px;margin:20px 0;background:#e8ebe1;border-radius:14px;padding:5px;width:fit-content}
 #tabs button {background:transparent;color:#365549}
 #tabs button[aria-pressed=true] {background:var(--green);color:white}
@@ -85,3 +85,12 @@ select {padding:10px 15px;border:1px solid var(--line);border-radius:11px;font:i
 .skill {border-bottom:1px solid var(--line);padding:5px 0}
 .emptySheets {grid-column:1/-1;text-align:center;padding:56px 20px}
 @media(max-width:520px){#tabs{width:100%}#tabs button{flex:1;padding:8px 4px;font-size:14px}.stats div{font-size:12px}}
+.preferences {display:flex;align-items:center;gap:18px}
+#language {font-size:14px;font-weight:600;cursor:pointer;background:#fffefa;padding:9px 12px;min-height:44px}
+.grid .row,.actions {flex-wrap:wrap}\n#playerDice button {flex:1 0 auto}
+.grid .row>input {flex:1;min-width:100px}
+.grid article .state {max-width:100%;overflow-wrap:anywhere}
+button,.banner,.card {overflow-wrap:anywhere}
+@media(min-width:941px){.banner p {max-width:52%}}
+@media(max-width:520px){header,.brand{gap:6px}#language{padding:8px}.brand{font-size:21px}}
+.validation {text-transform:none;letter-spacing:normal}

@@ -16,7 +16,13 @@
         <path d="M18 1 34 10 34 28 18 37 2 28 2 10Z M2 10 18 32 34 10 18 15Z M18 1V15 M2 28 18 15 34 28 M18 32V37"/>
       </svg>master-mind
     </div>
-    <span class="eyebrow">How to be a Hero</span>
+    <div class="preferences">
+      <span class="eyebrow">How to be a Hero</span>
+      <select id="language" aria-label="Language">
+        <option value="de" lang="de">Deutsch</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </div>
   </header>
   <main>
     <section class="banner">
@@ -46,14 +52,14 @@
         <path fill="none" stroke="#1b433c" stroke-width="2" d="M280 53q8-1 14 6 2-7 11-9m-3 22q6-1 9 4 2-5 8-7m-1-30q5-1 8 4 1-5 7-6"/>
         <rect width="340" height="200" fill="url(#mist)"/>
       </svg>
-      <span class="eyebrow" id="role">Game master</span>
-      <h1 id="heading">Your table</h1>
-      <p id="subtitle">Invite your party, follow rolls and watch character stats.</p>
+      <span class="eyebrow" id="role" data-i18n>Game master</span>
+      <h1 id="heading" data-i18n>Your table</h1>
+      <p id="subtitle" data-i18n>Invite your party, follow rolls and watch character stats.</p>
     </section>
     <nav id="tabs" aria-label="Table views" hidden>
-      <button id="adventureTab" aria-pressed="false" aria-controls="adventurePanel">Adventures</button>
-      <button id="tableTab" aria-pressed="true" aria-controls="tablePanel">Table &amp; rolls</button>
-      <button id="sheetTab" aria-pressed="false" aria-controls="sheetPanel">Character sheets <span id="sheetCount">0</span></button>
+      <button id="adventureTab" aria-pressed="false" aria-controls="adventurePanel" data-i18n>Adventures</button>
+      <button id="tableTab" aria-pressed="true" aria-controls="tablePanel" data-i18n>Table &amp; rolls</button>
+      <button id="sheetTab" aria-pressed="false" aria-controls="sheetPanel"><span data-i18n>Character sheets</span> <span id="sheetCount">0</span></button>
     </nav>
     <div id="adventurePanel" hidden>
       <div id="save" role="status"></div>
@@ -63,85 +69,85 @@
     </div>
     <div class="grid" id="tablePanel">
       <section id="host" class="card" hidden>
-        <div class="row"><h2>Invitation</h2><span id="status" role="status">Closed</span></div>
+        <div class="row"><h2 data-i18n>Invitation</h2><span id="status" role="status" data-i18n>Closed</span></div>
         <div id="invite" hidden>
           <div id="qr" aria-label="Invitation QR code"></div>
-          <label for="link">Shared invitation link</label>
-          <div class="row"><input id="link" readonly><button id="copy">Copy</button></div>
-          <p id="hint">Scan in Hero Dossier or use a phone camera to join in the browser.</p>
+          <label for="link" data-i18n>Shared invitation link</label>
+          <div class="row"><input id="link" readonly><button id="copy" data-i18n>Copy</button></div>
+          <p id="hint" data-i18n>Scan in Hero Dossier or use a phone camera to join in the browser.</p>
           <div id="nearby" hidden>
-            <label><input id="list" type="checkbox"> List on Wi-Fi</label>
-            <small id="listing">Nearby players can find this table. You still approve each seat.</small>
+            <label><input id="list" type="checkbox"> <span data-i18n>List on Wi-Fi</span></label>
+            <small id="listing" data-i18n>Nearby players can find this table. You still approve each seat.</small>
           </div>
         </div>
-        <p id="closed">Closing the lobby keeps everyone already connected at the table.</p>
-        <button id="toggle" class="wide">Open lobby</button>
+        <p id="closed" data-i18n>Closing the lobby keeps everyone already connected at the table.</p>
+        <button id="toggle" class="wide" data-i18n>Open lobby</button>
       </section>
       <section id="guest" class="card" hidden>
-        <h2>Take a seat</h2>
+        <h2 data-i18n>Take a seat</h2>
         <form id="form">
-          <label for="name">Your display name</label>
-          <input id="name" maxlength="32" required value="Browser guest" autocomplete="off">
-          <p>The host will see this name and may see your network address. No character files are shared.</p>
-          <button id="join" class="wide">Join table</button>
+          <label for="name" data-i18n>Your display name</label>
+          <input id="name" maxlength="32" pattern=".*\S.*" required value="Browser guest" autocomplete="off">
+          <p data-i18n>The host will see this name and may see your network address. No character files are shared.</p>
+          <button id="join" class="wide" data-i18n>Join table</button>
         </form>
         <p id="guestStatus" role="status"></p>
         <p id="combatNotice" role="status"></p>
         <section id="playerCombat" aria-live="polite" hidden></section>
         <form id="initiative" hidden>
-          <h3>Initiative requested</h3>
-          <small>Only your GM receives your die, Action, modifier and total.</small>
-          <label>Action (Handeln)<input name="actionValue" type="number" min="0" max="2100000" required></label>
-          <label>Modifier<input name="modifier" type="number" min="-100" max="100" required value="0"></label>
-          <label>Physical D10 · leave blank to roll<input name="die" type="number" min="1" max="10"></label>
-          <div class="actions"><button>Roll initiative</button><button type="button" class="outline" id="decline">Decline</button></div>
+          <h3 data-i18n>Initiative requested</h3>
+          <small data-i18n>Only your GM receives your die, Action, modifier and total.</small>
+          <label><span data-i18n>Action</span><input name="actionValue" type="number" min="0" max="2100000" required></label>
+          <label><span data-i18n>Modifier</span><input name="modifier" type="number" min="-100" max="100" required value="0"></label>
+          <label><span data-i18n>Physical D10 · leave blank to roll</span><input name="die" type="number" min="1" max="10"></label>
+          <div class="actions"><button data-i18n>Roll initiative</button><button type="button" class="outline" id="decline" data-i18n>Decline</button></div>
         </form>
-        <button id="leave" class="wide outline" hidden>Leave table</button>
+        <button id="leave" class="wide outline" hidden data-i18n>Leave table</button>
       </section>
       <section class="card party">
-        <div class="row"><h2 id="partyTitle">Party</h2><span id="count">0 connected</span></div>
+        <div class="row"><h2 id="partyTitle" data-i18n>Party</h2><span id="count">0 connected</span></div>
         <div id="peers" aria-live="polite"></div>
         <div id="empty">
           <svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="m27 3 21 12v24L27 51 6 39V15Z M6 15l21 12 21-12M27 27v24"/>
             <g stroke-width="5" stroke-linecap="round"><path d="M27 15h.1M13 25h.1M20 37h.1M34 37h.1M41 25h.1M37.5 31h.1"/></g>
           </svg>
-          <h3 id="emptyTitle">Waiting for players</h3>
-          <p id="emptyText">Approve each player here before testing a roll.</p>
+          <h3 id="emptyTitle" data-i18n>Waiting for players</h3>
+          <p id="emptyText" data-i18n>Approve each player here before testing a roll.</p>
         </div>
         <div id="testArea" hidden>
-          <p>Request a D100 test roll from every connected player. Each device replies automatically.</p>
-          <button id="roll" class="wide" disabled>Request test rolls</button>
+          <p data-i18n>Request a D100 test roll from every connected player. Each device replies automatically.</p>
+          <button id="roll" class="wide" disabled data-i18n>Request test rolls</button>
         </div>
         <div id="playerDice" hidden>
-          <label for="die">Share a roll with the game master</label>
+          <label for="die" data-i18n>Share a roll with the game master</label>
           <div class="row">
-            <select id="die"><option value="100">D100</option><option value="20">D20</option><option value="10">D10</option><option value="6">D6</option></select>
-            <button id="throw" class="wide">Roll &amp; share</button>
+            <select id="die"><option value="100" data-i18n>D100</option><option value="20" data-i18n>D20</option><option value="10" data-i18n>D10</option><option value="6" data-i18n>D6</option></select>
+            <button id="throw" class="wide" data-i18n>Roll &amp; share</button>
           </div>
         </div>
       </section>
     <section class="card history" id="history">
-      <div class="row"><h2>Live rolls</h2><span class="eyebrow">This session</span></div>
-      <p id="noRolls">Player rolls appear here. Connection tests stay in the party panel.</p>
+      <div class="row"><h2 data-i18n>Live rolls</h2><span class="eyebrow" data-i18n>This session</span></div>
+      <p id="noRolls" data-i18n>Player rolls appear here. Connection tests stay in the party panel.</p>
       <ol id="feed" aria-live="polite"></ol>
     </section>
     </div>
     <section id="sheetPanel" hidden>
       <div class="row sheetHead">
-        <div><h2>Live character sheets</h2><small id="sharing"></small></div>
-        <button id="popout" class="outline">Open in new tab ↗</button>
+        <div><h2 data-i18n>Live character sheets</h2><small id="sharing"></small></div>
+        <button id="popout" class="outline" data-i18n>Open in new tab ↗</button>
       </div>
-      <small id="popoutHelp" hidden>Allow pop-ups to open the second view.</small>
+      <small id="popoutHelp" hidden data-i18n>Allow pop-ups to open the second view.</small>
       <div id="sheetGrid" class="sheetGrid"></div>
     </section>
-    <footer><span>master-mind · Live table</span><span>Direct WebRTC only</span></footer>
+    <footer><span id="tableLabel" data-i18n>master-mind · Live table</span><span id="networkLabel" data-i18n>Direct WebRTC only</span></footer>
   </main>
   <template id="seat">
     <article>
       <div class="row"><h3></h3><span class="state"></span></div>
       <small></small>
-      <div class="actions" hidden><button class="accept">Admit</button><button class="deny outline">Decline</button></div>
+      <div class="actions" hidden><button class="accept" data-i18n>Admit</button><button class="deny outline" data-i18n>Decline</button></div>
       <div class="result"></div>
     </article>
   </template>

@@ -47,7 +47,7 @@ try {
   await input(modal,'title','Friday')
   await modal.locator('[name=campaign]').selectOption('new')
   await input(modal,'newCampaign','Friday party')
-  await modal.locator('[name=source]').selectOption('physical')
+  await modal.locator('[name=source][value=physical]').check()
   await click(modal,'Start run')
   await scene(gm,1)
   await gm.locator('[name=clue]').check()
@@ -67,9 +67,9 @@ try {
   await click(modal,'Add player')
   await click(gm,'Start combat')
   for(const name of ['Mara','Wolves · all']) await modal.getByLabel(name).check()
-  await click(modal,'Request initiative')
+  await click(modal,'Set participants')
   for (const [name,n] of [['Mara',8],['Wolf 1',2],['Wolf 2',9],['Wolf 3',1]]) {
-    await click(row(gm,name),'Enter / roll')
+    await click(row(gm,name),'Enter initiative')
     await input(modal,'die',n)
     await click(modal,'Apply')
   }

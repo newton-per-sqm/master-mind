@@ -1,11 +1,17 @@
+import { t } from './i18n.js'
+import { weaponName } from './exchange.js'
+import { rollName, rollKind } from './rolls.js'
 import { id, byId, members, able } from './adventure.js'
-import { encounter, recruit, initiativeOrder, advance, matches, strike, damage, hurt, applyStrike, reconcile } from './combat.js'
+import { conditionName, encounter, recruit, initiativeOrder, advance, matches, strike, damage, hurt, applyStrike, reconcile } from './combat.js'
 import { esc, btn, field, number, tick, select, line, columns, edit } from './forms.js'
 import { interaction } from './interaction.js'
 
 const compact = (label,action,key) => btn(label,action,key,'mini outline')
 const source = value => value === 'digital' ? 'GM roll' : 'Physical'
-const condition = life => life ? life.hp+' HP · '+life.condition : 'HP unknown'
+// Source and result strings remain in the original backup format.
+const sourceName = value => value.split(' / ').map(key => t(key)).join(' / ')
+const resultName = value => value.split(' · ').map(key => t(key)).join(' · ')
+const condition = life => life ? life.hp+' '+t('HP')+' · '+conditionName(life.condition) : t('HP unknown')
 const sum = (die,action,mod) => die+' + '+action+(mod ? ' '+(mod>0?'+ ':'− ')+Math.abs(mod) : '')
 
 export function battle({ seats, roll, change, draw, log, previousHP, getBook, scene }) {
@@ -13,13 +19,14 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
   const bindings = new Map(), life = new Map(), manual = new Map(), seen = new Map()
   const pending = new Map(), details = new Map(), rolls = [], undo = new Map()
   const book = getBook
+  const connected = () => book()?.source === 'digital'
   const combat = () => book()?.combat
   const actors = () => members(book())
   const player = key => byId(book().players,key)
   const actor = key => byId(actors(),key)
   const row = key => byId(combat().order,key)
-  const peers = () => [...seats.values()].filter(p => p.admitted)
-  const linked = key => bindings.get(key)?.admitted ? bindings.get(key) : undefined
+  const peers = () => connected() ? [...seats.values()].filter(p => p.admitted) : []
+  const linked = key => connected() && bindings.get(key)?.admitted ? bindings.get(key) : undefined
   const sheet = key => linked(key)?.sheet
   const name = key => actor(key)?.name || linked(key)?.name || player(key)?.label
   const actionValue = key => actor(key)?.action ?? sheet(key)?.groups[0].aptitude ?? manual.get(key)
@@ -29,9 +36,9 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
   const live = interaction({ combat, linked, actor, active, name, change, draw, log, previousHP })
   const status = key => {
     const peer = linked(key), hp = life.get(key)
-    return [peer ? peer.recovering ? 'Reconnecting' : peer.client : 'Manual', condition(hp),
-      hp?.conflict ? 'HP conflict · review' : hp?.pending.length ? 'Update player sheet' : '',
-      actionValue(key) != null ? 'Action '+actionValue(key) : ''].filter(Boolean).join(' · ')
+    return [peer ? peer.recovering ? t('Reconnecting') : peer.client : t('Manual'), condition(hp),
+      hp?.conflict ? t('HP conflict · review') : hp?.pending.length ? t('Update player sheet') : '',
+      actionValue(key) != null ? t('Action')+' '+actionValue(key) : ''].filter(Boolean).join(' · ')
   }
 
   function cancel(key) {
@@ -49,8 +56,14 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     stop()
     for (const map of [bindings,life,manual,seen]) map.clear()
   }
+  function modeChanged() {
+    stop()
+    rolls.length = 0
+    // Keep paper HP and Action in memory. Remote sheets belong to their connection.
+    for (const key of bindings.keys()) bind(key, null)
+  }
   function refresh() {
-    if (!book() || book().type !== 'run') return
+    if (!connected() || book().type !== 'run') return
     for (const [key,peer] of bindings) {
       if (!peer.admitted || peer.sheet !== seen.get(key)) {
         const s = sheet(key)
@@ -110,7 +123,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       const expected = actionValue(key)
       const info = sum(msg.die,msg.action,msg.modifier)+' = '+msg.value
       if (expected != null && msg.action !== expected) {
-        details.set(key,info+' · Action mismatch. Review and enter the agreed result.')
+        details.set(key,() => info+' · '+t('Action mismatch. Review and enter the agreed result.'))
         draw()
       } else {
         score(key,msg.value,msg.physical?'Physical · player':'Digital · player',info)
@@ -120,6 +133,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     return true
   }
   function receiveRoll(peer,msg) {
+    if (book() && !connected()) return
     rolls.unshift({ peer, msg, ref:id(), used:false })
     if (rolls.length > 100) rolls.pop()
     document.querySelector('#editor form')?.dispatchEvent(new Event('rollfeed'))
@@ -129,26 +143,26 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       r.msg.sides === sides && r.msg.dice.length === count)
   }
   function addPlayer() {
-    edit('Paper player',field('Local seat label','label','',true)+columns(
-      number('HP','hp','',0,2100000,false),number('Action','actionValue','',0,2100000,false))+
-      '<small>Only the label is saved. Enter current values again when resuming.</small>',d => {
+    edit(t('Paper player'),field(t('Local seat label'),'label','',true)+columns(
+      number(t('HP'),'hp','',0,2100000,false),number(t('Action'),'actionValue','',0,2100000,false))+
+      `<small>${t('Only the label is saved. Enter current values again when resuming.')}</small>`,d => {
       const key=id()
       book().players.push({ id:key,label:d.label })
       if (d.hp !== '') life.set(key,{ ...hurt(+d.hp,0),pending:[] })
       if (d.actionValue !== '') manual.set(key,+d.actionValue)
       change()
-    },'Add player')
+    },t('Add player'))
   }
   function review(key) {
     const peer=linked(key), hp=life.get(key), s=sheet(key)
-    const options = [['','Paper / manual'],...[peer,...free()].filter(Boolean).map(p => [p.id,p.name+' · '+p.client])]
-    edit('Seat · '+name(key), `<div data-watch="${key}"></div>` + field('Local label · saved','label',player(key).label,true)+
-      select('Connection','connection',options,peer?.id) +
-      (s ? `<p>Shared sheet · ${s.hp}/${s.maxHp} HP · Action ${s.groups[0].aptitude}</p>` : '') +
-      columns(number('Encounter HP','hp',hp?.hp,0,s?.maxHp??2100000,false),
-        number('Manual Action','actionValue',manual.get(key),'0',2100000,false))+
-      tick('Unconscious','unconscious','yes',hp?.condition === 'Unconscious')+
-      '<small>Changing connections clears previous values. Confirm the player before linking. Use Request to send a new prompt.</small>',d => {
+    const options = [['',t('Paper / manual')],...[peer,...free()].filter(Boolean).map(p => [p.id,p.name+' · '+p.client])]
+    edit(t('Seat')+' · '+name(key), `<div data-watch="${key}"></div>` + field(t('Local label · saved'),'label',player(key).label,true)+
+      (connected() ? select(t('Connection'),'connection',options,peer?.id) : '') +
+      (s ? `<p>${t('Shared sheet')} · ${s.hp}/${s.maxHp} ${t('HP')} · ${t('Action')} ${s.groups[0].aptitude}</p>` : '') +
+      columns(number(t('Encounter HP'),'hp',hp?.hp,0,s?.maxHp??2100000,false),
+        number(t('Manual Action'),'actionValue',manual.get(key),'0',2100000,false))+
+      tick(t('Unconscious'),'unconscious','yes',hp?.condition === 'Unconscious')+
+      (connected() ? `<small>${t('Changing connections clears previous values. Confirm the player before linking. Use Request to send a new prompt.')}</small>` : ''),d => {
       const next = seats.get(d.connection)
       if (d.connection && (!next?.admitted || next !== peer && !free().includes(next))) throw Error('Connection unavailable.')
       player(key).label=d.label
@@ -170,18 +184,18 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     const groups = scene().roster.map(k => byId(book().groups,k)).map(g => {
       const pool=g.members.filter(n => able(n) && !existing(n.id))
       if (!pool.length) return ''
-      return '<fieldset>'+(pool.length > 1 ? tick(g.name+' · all','all') : '') +
-        pool.map(n => tick(n.name+' · Action '+n.action,'npc',n.id)).join('')+'</fieldset>'
+      return '<fieldset>'+(pool.length > 1 ? tick(g.name+' · '+t('all'),'all') : '') +
+        pool.map(n => tick(n.name+' · '+t('Action')+' '+n.action,'npc',n.id)).join('')+'</fieldset>'
     }).join('')
-    edit(combat() ? 'Add participants' : 'Start combat',
-      '<p>Select the players entering this fight. Only checked connections receive a prompt.</p><h3>Players</h3>' +
-      options.map(p => tick(name(p.id)+' · '+(linked(p.id)?.client || 'Manual'),'local',p.id)).join('') +
+    edit(combat() ? t('Add participants') : t('Start combat'),
+      `<p>${connected() ? t('Select the players entering this fight. Only checked connections receive a prompt.') : t('Choose the participants, then enter their physical initiative rolls.')}</p><h3>${t('Players')}</h3>` +
+      options.map(p => tick(name(p.id)+' · '+(linked(p.id)?.client || t('Manual')),'local',p.id)).join('') +
       unbound.map(p => tick(p.name+' · '+p.client,'peer',p.id)).join('') +
-      (!options.length && !unbound.length ? '<small>Add a paper player or invite your party first.</small>' : '')+
-      '<h3>Scene NPCs</h3>' + (groups || '<small>No available combatants.</small>') +
-      (c.round ? tick('First turn next round','delay','yes',true) : '') +
-      (groups ? '<small>Players on their turn can choose between the selected active NPCs by name. Adjust visibility with Player targets.</small>'+
-        tick('Keep these NPCs hidden from players','private') : '')+
+      (!options.length && !unbound.length ? `<small>${connected() ? t('Add a paper player or invite your party first.') : t('Add a paper player first.')}</small>` : '')+
+      `<h3>${t('Scene NPCs')}</h3>` + (groups || `<small>${t('No available combatants.')}</small>`) +
+      (c.round ? tick(t('First turn next round'),'delay','yes',true) : '') +
+      (groups && connected() ? `<small>${t('Players on their turn can choose between the selected active NPCs by name. Adjust visibility with Player targets.')}</small>`+
+        tick(t('Keep these NPCs hidden from players'),'private') : '')+
       '<p id="chosen"></p>', (d,form) => {
         const selected = form.getAll('peer').map(k => seats.get(k))
         const ids = [...form.getAll('local'),...form.getAll('npc')]
@@ -191,33 +205,46 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
         book().combat=c
         for (const peer of selected) {
           const key=id()
-          book().players.push({ id:key,label:'Seat '+(book().players.length+1) })
+          book().players.push({ id:key,label:t('Seat')+' '+(book().players.length+1) })
           bind(key,peer)
           ids.push(key)
         }
-        for (const key of form.getAll('npc')) live.expose(key,!d.private)
+        if (connected()) for (const key of form.getAll('npc')) live.expose(key,!d.private)
         for (const key of ids) { recruit(c,key,!!d.delay); request(key) }
         change()
-      },'Request initiative',form => {
+      },connected() ? t('Request initiative') : t('Set participants'),form => {
         form.onchange = e => {
           if (e.target.name === 'all') e.target.closest('fieldset').querySelectorAll('[name=npc]').forEach(x => x.checked=e.target.checked)
           const labels=[...form.querySelectorAll(':checked')].filter(x => ['peer','npc','local'].includes(x.name))
-          form.querySelector('#chosen').textContent=labels.length+' selected · '+labels.map(x => x.parentNode.textContent.split(' · ')[0]).join(', ')
+          form.querySelector('#chosen').textContent=labels.length+' '+t('selected')+' · '+labels.map(x => x.parentNode.textContent.split(' · ')[0]).join(', ')
         }
       })
   }
+  function enterPack() {
+    const group = combat().order.filter(p => actor(p.id) && p.score === null)
+    edit(t('Enter NPC rolls'), group.map(({id}) =>
+      number(name(id)+' · '+t('Action')+' '+actionValue(id)+' + '+t('D10'), 'die'+id, '', 1, 10)
+    ).join(''), d => {
+      for (const {id} of group) {
+        const die = Number(d['die'+id]), action = actionValue(id)
+        score(id,die+action,'Physical',sum(die,action,0))
+      }
+      change()
+    },t('Apply'))
+  }
   function enter(key) {
     const pool=available(key,['INITIATIVE','FREE'],10)
-    const methods = [['digital','GM roll'],['physical','Physical D10'],['total','Final total'],
-      ...pool.map(r => [r.ref,r.msg.kind+' · D10 '+r.msg.dice[0]+' · total '+r.msg.value])]
-    edit('Initiative · '+name(key),`<div data-watch="${key}"></div>`+select('Source','method',methods,book().source)+
-      number('D10','die','',1,10,false)+columns(number('Action','aptitude',actionValue(key),0,2100000,false),
-        number('Modifier','modifier',0,-100,100,false))+number('Final total','total',row(key).score,-10000,2200000,false)+
-      '<small>Final totals and existing initiative rolls already include Action and the modifier.</small>',
+    const methods = [...(connected() ? [['digital',t('GM roll')]] : []),['physical',t('Physical D10')],['total',t('Final total')],
+      ...pool.map(r => [r.ref,rollKind(r.msg.kind)+' · '+t('D10')+' '+r.msg.dice[0]+' · '+t('total')+' '+r.msg.value])]
+    edit('Initiative · '+name(key),`<div data-watch="${key}"></div>`+select(t('Source'),'method',methods,book().source)+
+      number(t('D10'),'die','',1,10,false)+columns(number(t('Action'),'aptitude',actionValue(key),0,2100000,false),
+        number(t('Modifier'),'modifier',0,-100,100,false))+number(t('Final total'),'total',row(key).score,-10000,2200000,false)+
+      `<small>${t('Final totals and existing initiative rolls already include Action and the modifier.')}</small>`,
     d => {
+      if (!methods.some(([id]) => id === d.method)) throw Error('Roll unavailable.')
       const entry = pool.find(r => r.ref === d.method)
       if (entry && (entry.used || entry.peer !== linked(key))) throw Error('Roll no longer available.')
-      if (entry?.msg.kind === 'INITIATIVE') score(key,entry.msg.value,'Assigned roll','D10 '+entry.msg.dice[0]+' · bonus '+entry.msg.bonus)
+      if (entry?.msg.kind === 'INITIATIVE') score(key,entry.msg.value,'Assigned roll',() => t('D10')+' '+entry.msg.dice[0]+' · '+t('bonus')+' '+entry.msg.bonus)
       else if (d.method === 'total') {
         if (!d.total) throw Error('Enter the final total.')
         score(key,+d.total,'Final total','')
@@ -228,7 +255,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       }
       if (entry) entry.used=true
       change()
-    },'Apply',form => {
+    },t('Apply'),form => {
       const update = () => {
         const method=form.elements.method.value
         const fixed=method === 'total' || pool.find(r=>r.ref===method)?.msg.kind === 'INITIATIVE'
@@ -242,41 +269,41 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     })
   }
   function health(n,previousHP) {
-    const candidates = rolls.filter(r => !r.used && r.peer.admitted &&
+    const candidates = !connected() ? [] : rolls.filter(r => !r.used && r.peer.admitted &&
       ['DAMAGE','FREE'].includes(r.msg.kind) && r.msg.value >= 0 &&
       (!combat() || eligible().some(p => linked(p.id) === r.peer)))
-    const sources = [['manual','Manual amount'],['digital','GM dice'],...candidates.map(r =>
-      [r.ref,r.peer.name+' · '+r.msg.name+' · '+r.msg.dice.join(', ')+' → '+r.msg.value])]
-    edit(n.name+' · '+n.hp+'/'+n.maxHp+' HP',
-      select('Change','kind',[['damage','Damage'],['heal','Heal']])+select('Source','source',sources)+
-      number('Amount','amount',1,0,10000000)+
-      `<div id="localDice">${columns(number('D10s','count',1,1,100),number('Bonus','bonus',0,-1000,1000),btn('Roll','localRoll'))}</div>
-      <p id="hpPreview" role="status"></p>`, (d,data,form) => {
+    const sources = [['manual',t('Manual amount')],['digital',t('GM dice')],...candidates.map(r =>
+      [r.ref,r.peer.name+' · '+rollName(r.msg)+' · '+r.msg.dice.join(', ')+' → '+r.msg.value])]
+    edit(n.name+' · '+n.hp+'/'+n.maxHp+' '+t('HP'),
+      select(t('Change'),'kind',[['damage',t('Damage')],['heal',t('Heal')]])+(connected() ? select(t('Source'),'source',sources) : '')+
+      number(connected() ? t('Amount') : t('Final amount'),'amount',1,0,10000000)+
+      (connected() ? `<div id="localDice">${columns(number(t('D10s'),'count',1,1,100),number('Bonus','bonus',0,-1000,1000),btn(t('Roll'),'localRoll'))}</div>` : '')+
+      `<p id="hpPreview" role="status"></p>`, (d,data,form) => {
         const entry=candidates.find(r=>r.ref===d.source)
         if (entry && (entry.used || !entry.peer.admitted)) throw Error('Roll unavailable.')
         if (d.source==='digital' && !form.dataset.dice) throw Error('Roll the dice first.')
         const before=n.hp
         previousHP.set(n.id,{hp:n.hp,condition:n.condition})
         n.hp=Number(form.dataset.after)
-        n.condition=!n.hp ? 'Deceased' : n.hp<10 || before-n.hp>60 ? 'Unconscious' : n.hp<n.maxHp ? 'Wounded' : ''
+        if (book().source !== 'manual') n.condition=!n.hp ? 'Deceased' : n.hp<10 || before-n.hp>60 ? 'Unconscious' : n.hp<n.maxHp ? 'Wounded' : ''
         if (entry) entry.used=true
         change()
-      },'Apply',form => {
+      },t('Apply'),form => {
         const { amount,source,count,bonus,kind }=form.elements
         function preview(e) {
           if (e && [source,count,bonus].includes(e.target)) delete form.dataset.dice
-          const entry=candidates.find(r=>r.ref===source.value)
-          const digital=source.value==='digital'
-          form.querySelector('#localDice').hidden=!digital
-          amount.readOnly=source.value!=='manual'
+          const entry=candidates.find(r=>r.ref===source?.value)
+          const digital=source?.value==='digital'
+          if (source) form.querySelector('#localDice').hidden=!digital
+          amount.readOnly=!!source && source.value!=='manual'
           if (entry) amount.value=entry.msg.value
           if (digital && !form.dataset.dice) amount.value=''
           const after=Math.max(0,Math.min(n.maxHp,n.hp+(kind.value==='heal'?1:-1)*Number(amount.value)))
           form.dataset.after=after
-          form.querySelector('#hpPreview').textContent=(form.dataset.dice || '')+n.hp+' → '+after+' HP'
+          form.querySelector('#hpPreview').textContent=(form.dataset.dice || '')+n.hp+' → '+after+' '+t('HP')
         }
         form.oninput=preview
-        form.querySelector('[data-do=localRoll]').onclick=()=>{
+        if (source) form.querySelector('[data-do=localRoll]').onclick=()=>{
           if (!count.reportValidity() || !bonus.reportValidity()) return
           const dice=Array.from({ length:+count.value },()=>roll(10))
           amount.value=Math.max(0,dice.reduce((a,b)=>a+b,+bonus.value))
@@ -291,44 +318,44 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     const targets = eligible().filter(p => player(p.id)).map(p => [p.id,name(p.id)])
     const attackers = eligible().filter(p => actor(p.id) && !c.queue.some(q => q.actor === p.id))
     if (!targets.length || !attackers.length) throw Error('No eligible attackers or targets.')
-    edit('Assign NPC attacks',select('Shared target','shared',targets) +
+    edit(t('Assign NPC attacks'),select(t('Shared target'),'shared',targets) +
       attackers.map(p => `<fieldset>${tick(name(p.id),'attack',p.id,p.id === c.turn)}
-        ${columns(select('Move','move'+p.id,actor(p.id).attacks.map((a,i)=>[i,a.name+' · '+a.value])),
-        select('Target','target'+p.id,[['','Shared target'],...targets]))}</fieldset>`).join(''),
+        ${columns(select(t('Move'),'move'+p.id,actor(p.id).attacks.map((a,i)=>[i,a.name+' · '+a.value])),
+        select(t('Target'),'target'+p.id,[['',t('Shared target')],...targets]))}</fieldset>`).join(''),
     (d,form) => {
       if (!d.attack) throw Error('Select at least one attacker.')
       for (const key of form.getAll('attack')) {
         c.queue.push({ id:id(),actor:key,target:d['target'+key] || d.shared,move:+d['move'+key] })
       }
       change()
-    },'Queue attacks')
+    },t('Queue attacks'))
   }
   function resolve(action) {
     const c=combat(), key=action.target, hp=life.get(key), s=sheet(key), move=actor(action.actor).attacks[action.move]
     if (c.turn !== action.actor || !active(key) || !active(action.actor) || hp?.conflict) throw Error('Review target HP and active turn first.')
-    const physical = book().source === 'physical'
-    const values = [['','Manual'],...[['Action',actionValue(key)],...(s?.skills??[]).map(k=>[k.name,k.value])]
+    const physical = !connected()
+    const values = [['',t('Manual')],...[[t('Action'),actionValue(key)],...(s?.skills??[]).map(k=>[k.name,k.value])]
       .filter(([,v])=>v!=null).map(([k,v])=>[String(v),k+' · '+v])]
-    const die = (label,k) => columns(number(label,k,'',1,100,false),btn('Roll D100','roll'+k))
-    const formula = move.count+'D10 '+(move.bonus >= 0 ? '+ ' : '− ')+Math.abs(move.bonus)
+    const die = (label,k) => columns(number(label,k,'',1,100,false),physical ? '' : btn(t('Roll D100'),'roll'+k))
+    const formula = move.count+t('D10')+' '+(move.bonus >= 0 ? '+ ' : '− ')+Math.abs(move.bonus)
     const member = actor(action.actor)
     let preview,feed, selectedRoll
     const html = `<div data-watch="${key}"><p>${esc(member.name)} → ${esc(name(key))} · ${esc(move.name)} ${move.value} · ${formula}</p>
-      ${s ? '<small>Shared traits · '+esc(s.traits.join(', ') || 'None')+'</small>':''}</div>
-      ${columns(number('Current HP','hp',hp?.hp,1,s?.maxHp??2100000),number('Attack modifier','mod',0,-100,100))}
-      ${die('Attack · D100','hit')}<strong id="hitInfo"></strong>
-      <fieldset id="defense"><legend>Parry</legend>
-      ${linked(key)?.combat ? btn('Ask player to parry','askParry')+'<small id="parryStatus" role="status"></small>' : ''}
-      ${tick('Attempt parry','parry')}
-      <div id="parryFields">${columns(select('Use skill','skill',values,values[1]?.[0]),number('Target','value',actionValue(key),0,2100000,false))}
-      <div id="feedChoice"></div>${die('Parry · D100','block')}${move.kind==='weapon'?tick('Unarmed parry','unarmed'):''}</div></fieldset>
-      <fieldset id="damageFields"><legend>Damage · ${formula}</legend>
-      ${columns(field('D10 values','dice'),btn('Roll damage','rollDamage'))}
-      ${tick('Attacker in blood rage ×2','attackerRage')}${tick('Tough skin ÷2','skin')}
-      ${tick('Defender in blood rage ×2','rage','yes',s?.rage)}
-      ${tick('Use final damage instead','final')}${number('Final total · all effects included','total','',0,10000000,false)}</fieldset>
+      ${s ? '<small>'+t('Shared traits')+' · '+esc(s.traits.join(', ') || t('None'))+'</small>':''}</div>
+      ${columns(number(t('Current HP'),'hp',hp?.hp,1,s?.maxHp??2100000),number(t('Attack modifier'),'mod',0,-100,100))}
+      ${die(t('Attack · D100'),'hit')}<strong id="hitInfo"></strong>
+      <fieldset id="defense"><legend>${t('Parry')}</legend>
+      ${linked(key)?.combat ? btn(t('Ask player to parry'),'askParry')+'<small id="parryStatus" role="status"></small>' : ''}
+      ${tick(t('Attempt parry'),'parry')}
+      <div id="parryFields">${columns(select(t('Use skill'),'skill',values,values[1]?.[0]),number(t('Target'),'value',actionValue(key),0,2100000,false))}
+      <div id="feedChoice"></div>${die(t('Parry · D100'),'block')}${move.kind==='weapon'?tick(t('Unarmed parry'),'unarmed'):''}</div></fieldset>
+      <fieldset id="damageFields"><legend>${t('Damage')} · ${formula}</legend>
+      ${columns(field(t('D10 values'),'dice'),physical ? '' : btn(t('Roll damage'),'rollDamage'))}
+      ${tick(t('Attacker in blood rage ×2'),'attackerRage')}${tick(t('Tough skin ÷2'),'skin')}
+      ${tick(t('Defender in blood rage ×2'),'rage','yes',s?.rage)}
+      ${tick(t('Use final damage instead'),'final')}${number(t('Final total · all effects included'),'total','',0,10000000,false)}</fieldset>
       <div id="damagePreview" class="sample" aria-live="polite"></div>`
-    edit('Resolve attack',html, (d,data,form) => {
+    edit(t('Resolve attack'),html, (d,data,form) => {
       if (!preview || preview.state !== JSON.stringify(d) || s !== sheet(key) || hp !== life.get(key)) {
         form.dispatchEvent(new Event('input'))
         throw Error('Check the refreshed preview and confirm again.')
@@ -343,7 +370,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       live.cancelDefense(form)
       live.notifyHit(action,+d.hp,loss)
       change()
-    },'Confirm action',form => {
+    },t('Confirm action'),form => {
       const el = k => form.elements[k]
       const find = k => form.querySelector('#'+k)
       const methods = { hit:'Physical',block:'Physical',dice:'Physical' }
@@ -358,13 +385,13 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
         selectedRoll=null
         try {
           const result0 = strike(move,+d.hit, +d.mod,row(key).spent)
-          find('hitInfo').textContent=result0.result + (result0.eligible ? '' : result0.damaging ?
-            (row(key).spent?' · Parry spent':' · Cannot parry') : '')
+          find('hitInfo').textContent=t(result0.result) + (result0.eligible ? '' : result0.damaging ?
+            ' · '+t(row(key).spent?'Parry spent':'Cannot parry') : '')
           find('defense').hidden=!result0.eligible
           find('parryFields').hidden=!d.parry
           const parry = d.parry && result0.eligible
           if (parry && !d.value) throw Error('Set a parry target.')
-          if (parry) selectedRoll=feed.find(r=>r.ref===d.feed)
+          if (parry && !physical) selectedRoll=feed.find(r=>r.ref===d.feed)
           const result = strike(move,+d.hit,+d.mod,row(key).spent,parry ?
             {die:selectedRoll?.msg.dice[0]??+d.block,target:+d.value,unarmed:d.unarmed}:null)
           find('damageFields').hidden=!result.damaging
@@ -376,28 +403,28 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
           const after=hurt(+d.hp,loss)
           const method=[methods.hit,parry && (selectedRoll?'Player roll':methods.block),
             result.damaging && (d.final?'Final total':methods.dice)].filter(Boolean).join(' / ')
-          const math = result.damaging && !d.final ? [dice.join(' + ')+' (bonus '+move.bonus+')',result.critical && 'critical ×2',
-            d.attackerRage && 'attack ×2',result.half && 'parry ÷2',d.skin && 'skin ÷2',d.rage && 'rage ×2'].filter(Boolean).join(' · ') : ''
-          box.textContent=[result.label,method,math,loss+' damage',d.hp+' → '+after.hp+' HP · '+after.condition].filter(Boolean).join(' · ')
+          const math = result.damaging && !d.final ? [dice.join(' + ')+' ('+t('bonus')+' '+move.bonus+')',result.critical && t('critical ×2'),
+            d.attackerRage && t('attack ×2'),result.half && t('parry ÷2'),d.skin && t('skin ÷2'),d.rage && t('rage ×2')].filter(Boolean).join(' · ') : ''
+          box.textContent=[resultName(result.label),sourceName(method),math,t('{0} damage',loss),d.hp+' → '+after.hp+' '+t('HP')+' · '+conditionName(after.condition)].filter(Boolean).join(' · ')
           preview={ state,result,loss,after,source:method }
           form.querySelector('button:not([type])').disabled=false
-        } catch (error) { box.textContent=error.message }
+        } catch (error) { box.textContent=t(error.message) }
       }
       const refreshFeed = () => {
         const ref=el('feed')?.value
         feed=available(key,['PARADE','FREE','SKILL','GROUP'],100)
-        find('feedChoice').innerHTML=select('Parry source','feed',[['','Manual / GM roll'],...feed.map(r =>
-          [r.ref,r.msg.kind+' · '+r.msg.name+' · D100 '+r.msg.dice[0]])],ref)
+        find('feedChoice').innerHTML=select(t('Parry source'),'feed',[['',t('Manual / GM roll')],...feed.map(r =>
+          [r.ref,rollKind(r.msg.kind)+' · '+rollName(r.msg)+' · '+t('D100')+' '+r.msg.dice[0]])],ref)
         update()
       }
-      form.addEventListener('rollfeed',refreshFeed)
+      if (!physical) form.addEventListener('rollfeed',refreshFeed)
       form.oninput = e => {
         const k=e.target.name
         if (['hit','mod','block','feed','parry','value','skill'].includes(k)) resetParry()
         if (k === 'skill') el('value').value=el(k).value
         if (k === 'value') el('skill').value=''
         if (Object.hasOwn(methods,k)) methods[k]='Physical'
-        if (k === 'block') el('feed').value=''
+        if (k === 'block' && !physical) el('feed').value=''
         update()
       }
       const ask = form.querySelector('[data-do=askParry]')
@@ -410,7 +437,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       }
       if (ask) ask.onclick = () => {
         ask.disabled=true
-        find('parryStatus').textContent='Waiting for the player…'
+        find('parryStatus').textContent=t('Waiting for the player…')
         live.askDefense(key,form,msg => {
           ask.disabled=false
           el('parry').checked=!msg.declined
@@ -421,10 +448,11 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
             el('block').value=msg.die
             methods.block=msg.physical?'Physical · player':'Digital · player'
           }
-          find('parryStatus').textContent=msg.declined?'Player declined.':msg.weapon+' · '+msg.die+' / '+msg.value
+          find('parryStatus').textContent=msg.declined?t('Player declined.'):weaponName(msg)+' · '+msg.die+' / '+msg.value
           update()
         })
       }
+      if (physical) { update(); return }
       for (const k of ['hit','block','dice']) {
         form.querySelector('[data-do="roll'+(k==='dice'?'Damage':k)+'"]').onclick = () => {
           if (k!=='dice') resetParry()
@@ -435,7 +463,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
         }
       }
       refreshFeed()
-      if (!physical) form.querySelector('[data-do=rollhit]').click()
+      form.querySelector('[data-do=rollhit]').click()
     })
   }
 
@@ -444,7 +472,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     if (live.hasUndo(event.id)) return live.undoPlayer(event)
     const saved=undo.get(event.id)
     if (!saved) throw Error('Confirm current HP with the player and correct the seat manually after resuming.')
-    if (!confirm('Undo the last attack? Remind the player to correct their own sheet.')) return
+    if (!confirm(t('Undo the last attack? Remind the player to correct their own sheet.'))) return
     const s=sheet(key)
     const previous=saved.before
     life.set(key,{ ...previous,reported:s?.hp,pending:s && previous.hp!==s.hp ? [previous.hp] : [] })
@@ -461,45 +489,57 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
   function participant(p,i) {
     const c=combat(),key=p.id, n=actor(key), q=c.queue.find(a=>a.actor===key)
     const tie=i>0 && c.order[i-1].score===p.score && p.score!==null
+    const detail=details.get(key)
     const waiting=p.score===null
     const action=q && c.turn===key && active(key) && active(q.target)
     return `<div class="turn ${key===c.turn?'now':''}" data-combatant="${key}">
       <div class="row"><strong>${key===c.turn?'▶ ':''}${esc(name(key))}</strong><b>${p.score??'—'}</b></div>
-      <small>${esc(n ? n.hp+'/'+n.maxHp+' HP · '+(n.condition||'Active') : status(key))}
-      ${p.spent?' · Parry spent':''}${p.delay?' · Next round':''}</small>
-      <small>${esc([waiting ? pending.has(key) ? 'Waiting for roll' : 'Needs initiative' : p.source,details.get(key)].filter(Boolean).join(' · '))}</small>
-      ${line(waiting && linked(key)?.initiative ? compact(pending.has(key)?'Resend':'Request','request',key) : '',
-        compact(waiting?'Enter / roll':'Correct','enter',key),tie?compact('Tie ↑','tie',key):'',
-        n?'':compact('Seat','seat',key),compact('Remove','remove',key))}
-      ${live.controls(key)}
+      <small>${esc(n ? n.hp+'/'+n.maxHp+' '+t('HP')+' · '+(conditionName(n.condition)||t('Active')) : status(key))}
+      ${p.spent?' · '+t('Parry spent'):''}${p.delay?' · '+t('Next round'):''}</small>
+      <small>${esc([waiting ? pending.has(key) ? t('Waiting for roll') : t('Needs initiative') : sourceName(p.source),typeof detail === 'function' ? detail() : t(detail)].filter(Boolean).join(' · '))}</small>
+      ${line(waiting && linked(key)?.initiative ? compact(pending.has(key)?t('Resend'):t('Request'),'request',key) : '',
+        compact(waiting ? connected() ? t('Enter / roll') : t('Enter initiative') : t('Correct'),'enter',key),tie?compact(t('Tie ↑'),'tie',key):'',
+        n?'':compact(t('Seat'),'seat',key),compact(t('Remove'),'remove',key))}
+      ${!connected() && c.round && c.turn!==key && !p.delay && active(key) && c.order.every(p=>p.score!==null)
+        ? compact(t('Make active'),'takeTurn',key) : ''}
+      ${!n && c.turn===key && active(key) && !linked(key)?.combat && eligible().some(p=>actor(p.id))
+        ? line(btn(t('Player attack'),'paperAttack',key,'')) : live.controls(key)}
       ${q ? line(`<small>${esc(n.attacks[q.move].name)} → ${esc(name(q.target))}</small>`,
-        action ? btn('Resolve','resolve',q.id,'') : '',compact('Cancel','unqueue',q.id)) : ''}</div>`
+        action ? btn(t('Resolve'),'resolve',q.id,'') : '',compact(t('Cancel'),'unqueue',q.id)) : ''}</div>`
   }
   function html() {
     live.sync()
     const c=combat()
     const party=book().players.map(p=>`<div class="turn"><strong>${esc(name(p.id))}</strong>
-      <small>${esc(status(p.id))}</small>${compact('Seat','seat',p.id)}</div>`).join('')+
-      free().map(p=>`<div class="turn"><strong>${esc(p.name)}</strong><small>${esc(p.client)} · Connected</small></div>`).join('')
+      <small>${esc(status(p.id))}</small>${compact(t('Seat'),'seat',p.id)}</div>`).join('')+
+      free().map(p=>`<div class="turn"><strong>${esc(p.name)}</strong><small>${esc(p.client)} · ${t('Connected')}</small></div>`).join('')
     const complete=c?.order.length && c.order.every(p=>p.score!=null)
     const canRoll=c?.order.some(p=>actor(p.id) && p.score===null)
     const last=c?.events.at(-1)
-    return `<section class="card"><span class="eyebrow">${c?'Encounter':'Party'}</span>
-      <h2>${!c?'At the table':c.round?'Round '+c.round:'Initiative'}</h2>
-      ${line(btn(c?'Add participants':'Start combat','choose','',''),btn('+ Paper player','paper'))}
-      ${!c ? party || '<p>Invite a player or add a paper seat for offline play.</p>' : `
-      ${canRoll ? line(btn('Roll for selected NPCs','pack')):''}
+    return `<section class="card"><span class="eyebrow">${c?t('Encounter'):t('Party')}</span>
+      <h2>${!c?t('At the table'):c.round?t('Round')+' '+c.round:'Initiative'}</h2>
+      ${line(btn(c?t('Add participants'):t('Start combat'),'choose','',''),btn(t('+ Paper player'),'paper'))}
+      ${!c ? party || `<p>${connected() ? t('Invite a player or add a paper seat for offline play.') : t('Add paper players with their HP and Action values. Enter the rolls at the table.')}</p>` : `
+      ${canRoll ? line(connected() ? btn(t('Roll for selected NPCs'),'pack') : btn(t('Enter NPC rolls'),'enterPack')):''}
       ${c.order.map(participant).join('')}
-      ${line(complete?btn(c.round?'Next turn':'Start round 1','advance','',''):'',
-        c.round?btn('Assign attacks','plan'):'',btn('Player targets','playerTargets'),btn('End combat','end'))}
-      ${last ? '<h3>Combat log</h3>'+c.events.slice(-10).reverse().map(e =>
-        `<p>R${e.round} · ${esc(name(e.actor))} → ${esc(name(e.target))} · ${esc(e.result)} · ${e.damage} damage<small>${esc(e.source)}${live.receipt(e)}</small></p>`).join('')+
-        (undo.has(last.id)||live.hasUndo(last.id)?btn('Undo last attack','undo'):'<small>Review HP before continuing. Prior damage is never replayed.</small>'):''}
-      <details><summary>All seats</summary>${party}</details>`}</section>`
+      ${line(complete?btn(c.round?t('Next turn'):t('Start round 1'),'advance','',''):'',
+        c.round?btn(t('Assign attacks'),'plan'):'',connected()?btn(t('Player targets'),'playerTargets'):'',btn(t('End combat'),'end'))}
+      ${last ? `<h3>${t('Combat log')}</h3>`+c.events.slice(-10).reverse().map(e =>
+        `<p>R${e.round} · ${esc(name(e.actor))} → ${esc(name(e.target))} · ${esc(resultName(e.result))} · ${t('{0} damage',e.damage)}<small>${esc(sourceName(e.source))}${live.receipt(e)}</small></p>`).join('')+
+        (undo.has(last.id)||live.hasUndo(last.id)?btn(t('Undo last attack'),'undo'):`<small>${t('Review HP before continuing. Prior damage is never replayed.')}</small>`):''}
+      <details><summary>${t('All seats')}</summary>${party}</details>`}</section>`
   }
   function click(action,key) {
     const c=combat()
+    if (book().source === 'manual') return
+    if (!connected() && ['request','playerTargets','offerPlayer','reviewAttack','pack'].includes(action)) return
     switch(action) {
+      case 'paperAttack': return live.paperAttack(key)
+      case 'takeTurn': {
+        if (connected() || !c.round || !eligible().some(p=>p.id===key) || c.order.some(p=>p.score===null)) return
+        c.turn=key
+        break
+      }
       case 'paper': return addPlayer()
       case 'choose': return choose()
       case 'seat': return review(key)
@@ -512,6 +552,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       case 'offerPlayer': live.startTurn(); return draw()
       case 'resolve': return resolve(byId(c.queue,key))
       case 'undo': return undoLast()
+      case 'enterPack': return enterPack()
       case 'pack':
         for (const p of [...c.order]) {
           const n=actor(p.id)
@@ -550,7 +591,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
         live.startTurn()
         break
       case 'end':
-        if (!confirm('End combat and clear the turn order and combat log?')) return
+        if (!confirm(t('End combat and clear the turn order and combat log?'))) return
         stop()
         book().combat=null
         break
@@ -558,5 +599,5 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
     }
     change()
   }
-  return { refresh, reply, reset, html, click, receiveRoll, health, combatReply:live.receive }
+  return { refresh, reply, reset, modeChanged, html, click, receiveRoll, health, combatReply:live.receive }
 }

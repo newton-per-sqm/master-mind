@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { check, validPrompt } from './combat.js'
 
 export const maxTargets = 24
@@ -43,4 +44,11 @@ export function attackResult(msg) {
   const multiplier = (result === 'Critical hit' ? 2 : 1) * (msg.rage ? 2 : 1)
   const damage = hit ? Math.max(0, msg.dice.reduce((a,b) => a+b, msg.bonus)) * multiplier : 0
   return { result, hit, multiplier, damage }
+}
+
+// Only translate built-in browser choices. Custom weapons and skills are player text.
+export const weapons = [['Unarmed',1],['Knife',2],['Sword',5],['Pistol',7],['Other',1]]
+export function weaponName(msg) {
+  return msg.preset === true && (msg.kind === 'parry' ? msg.weapon === 'Action' :
+    weapons.some(([name]) => name === msg.weapon)) ? t(msg.weapon) : msg.weapon
 }

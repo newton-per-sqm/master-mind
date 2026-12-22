@@ -1,3 +1,5 @@
+import { t, language } from './i18n.js'
+
 export const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
   .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 export const btn = (label, action, key = '', style = 'outline') =>
@@ -16,25 +18,25 @@ export const select = (label,key,items,selected) =>
 export const line = (...items) => `<div class="tools">${items.join('')}</div>`
 export const columns = (...items) => `<div class="columns">${items.join('')}</div>`
 export const lines = text => text.split('\n').map(s => s.trim()).filter(Boolean)
-export const time = stamp => new Date(stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
-export function edit(title,content,submit,accept = 'Save',setup) {
+export const time = stamp => new Date(stamp).toLocaleString(language,{dateStyle:'medium',timeStyle:'short'})
+export function edit(title,content,submit,accept = t('Save'),setup) {
   const box = document.getElementById('editor')
   if (box.open) box.close()
   box.classList.toggle('preview', !submit)
   box.onclose = () => { if (!box.open) box.replaceChildren() }
   box.innerHTML = `<form><div class="row"><h2>${esc(title)}</h2>
-    <button type="button" class="outline" aria-label="Close">×</button></div>
+    <button type="button" class="outline" aria-label="${t('Close')}" data-cancel>×</button></div>
     ${content}<p role="alert"></p>${submit ? `<div class="tools"><button>${esc(accept)}</button>
-    <button type="button" class="outline" data-cancel>Cancel</button></div>` : ''}</form>`
+    <button type="button" class="outline" data-cancel>${t('Cancel')}</button></div>` : ''}</form>`
   const form = box.firstElementChild
-  box.querySelectorAll('[aria-label=Close],[data-cancel]').forEach(button => button.onclick = () => box.close())
+  box.querySelectorAll('[data-cancel]').forEach(button => button.onclick = () => box.close())
   form.onsubmit = e => {
     e.preventDefault()
     if (!submit || !box.open || form !== box.firstElementChild) return
     const data = new FormData(form)
     try {
       if (submit(Object.fromEntries(data), data, form) !== false && box.firstElementChild === form) box.close()
-    } catch (error) { form.querySelector('[role=alert]').textContent = error.message }
+    } catch (error) { form.querySelector('[role=alert]').textContent = t(error.message) }
   }
   setup?.(form)
   box.showModal()

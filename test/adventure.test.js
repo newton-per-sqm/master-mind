@@ -42,6 +42,17 @@ test('scene order, linked appearances and independent group copies survive dupli
   assert.throws(()=>removeScene(one,one.start))
 })
 
+test('all game modes survive template copies and backups, including both legacy dice sources',()=>{
+  for (const source of ['manual','physical','digital']) {
+    const template=example()
+    template.source=source
+    const run=copyBook(template)
+    run.type='run'
+    assert.equal(run.source,source)
+    assert.equal(restore(backup(run,[])).book.source,source)
+  }
+})
+
 test('backup remaps the current encounter, pending results and references without sharing live seats',()=>{
   const { b,c,action }=forest()
   const group=campaign('Friday')

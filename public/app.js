@@ -1,31 +1,66 @@
+import { initLanguage, knownError, label, localize, t } from './i18n.js'
 import { sheetView, validSheet } from './sheets.js'
 import qrcode from './qrcode.js'
 import { iceServers, selectedPath, validDescription } from './direct.js'
 import { validateRoll, formatRoll } from './rolls.js'
 import { validPrompt } from './combat.js'
-import { clearCombat, receiveCombat } from './player.js'
-import { attackResult } from './exchange.js'
+import { clearCombat, receiveCombat, refreshCombat } from './player.js'
+import { attackResult, weaponName } from './exchange.js'
 import { workspace } from './workspace.js'
 
 const el = id => document.getElementById(id)
 const host = location.pathname !== '/join'
 const seats = new Map()
 const invitation = location.hash.slice(1)
+initLanguage(() => {
+  renderSheets()
+  desk?.redraw()
+  if (!host) refreshCombat()
+})
 const renderSheets = host ? sheetView(seats) : () => {}
 let lobby, stun = '', check = 0
-let desk, prompt, opened = false
+let desk, prompt, opened = false, local = false
 const initiative = el('initiative')
 
+// A local game has no signaling socket, pending admissions or live character data.
+function setTableMode(mode) {
+  const offline = mode !== 'digital'
+  if (offline === local) return true
+  if (offline && (lobby || [...seats.values()].some(p => !p.done)) &&
+      !confirm(t('Switch to local play? This closes the invitation and disconnects everyone at the table.'))) return false
+  local = offline
+  el('tabs').hidden = local
+  label(el('tableLabel'), local ? 'master-mind · Local play' : 'master-mind · Live table')
+  label(el('networkLabel'), local ? 'No connection required' : 'Direct WebRTC only')
+  if (local) {
+    if (lobby) {
+      lobby.onopen = lobby.onmessage = lobby.onclose = null
+      lobby.close(1000)
+      lobby = null
+      clearInvitation()
+    }
+    for (const seat of seats.values()) seat.end('Closed')
+    seats.clear()
+    el('peers').replaceChildren()
+    el('feed').replaceChildren()
+    el('noRolls').hidden = true
+    opened = false
+    render()
+  }
+  return true
+}
+
 function show(view) {
+  if (local && view !== 'adventure') return
   for (const key of ['adventure','table','sheet']) {
     el(key+'Panel').hidden = key !== view
     el(key+'Tab').setAttribute('aria-pressed', String(key === view))
   }
   document.body.classList.toggle('adventures', view === 'adventure')
   const library = view === 'adventure'
-  el('heading').textContent = library ? 'Adventure library' : 'Your table'
-  el('subtitle').textContent = library ? 'Prepare a story or pick up where you left off.' :
-    'Invite your party, follow rolls and watch character stats.'
+  label(el('heading'), library ? 'Adventure library' : 'Your table')
+  label(el('subtitle'), library ? 'Prepare a story or pick up where you left off.' :
+    'Invite your party, follow rolls and watch character stats.')
   if (view === 'table' && !opened) { opened = true; openLobby() }
   if (view === 'adventure') desk?.refresh()
 }
@@ -33,7 +68,7 @@ function show(view) {
 function render() {
   const members = [...seats.values()].filter(p => p.admitted)
   el('empty').hidden = seats.size > 0
-  el('count').textContent = members.length + ' connected'
+  label(el('count'), '{0} connected', members.length)
   el('testArea').hidden = !host || !members.length
   el('playerDice').hidden = host || !members.length
   el('roll').disabled = members.some(p => p.pending || p.recovering)
@@ -61,7 +96,7 @@ function logRoll(name, msg) {
   const player = document.createElement('strong')
   player.textContent = name
   const details = document.createElement('small')
-  details.textContent = formatRoll(msg)
+  label(details, () => formatRoll(msg))
   body.append(player, details)
   const time = document.createElement('time')
   time.textContent = new Date().toTimeString().slice(0, 8)
@@ -96,7 +131,8 @@ class Seat {
     this.pc = new RTCPeerConnection({ iceServers: iceServers(stun) })
     this.signal = signal
     this.row = el('seat').content.firstElementChild.cloneNode(true)
-    this.field('h3').textContent = host ? 'New player' : 'Game master'
+    localize(this.row)
+    label(this.field('h3'), host ? 'New player' : 'Game master')
     this.field('.accept').onclick = () => this.admit()
     this.field('.deny').onclick = () => this.end('Declined')
     this.state('Connecting')
@@ -120,7 +156,7 @@ class Seat {
           if (this.admitted) this.state('Connected', 'connected')
           else this.state(this.client ? 'Pending' : 'Waiting')
           render()
-        }).catch(error => this.end(error.message))
+        }).catch(error => this.end(knownError(error, 'Data channel error.')))
       } else if (['failed', 'closed'].includes(state)) {
         this.end('Direct connection lost. Rejoin using an open invitation.')
       }
@@ -132,7 +168,7 @@ class Seat {
   }
   field(selector) { return this.row.querySelector(selector) }
   state(text, code = 'waiting') {
-    this.field('.state').textContent = text
+    label(this.field('.state'), text)
     this.row.dataset.state = code
   }
   end(reason) {
@@ -146,13 +182,13 @@ class Seat {
     clearTimeout(this.replyTimer)
     this.pc.close()
     this.state('Closed', 'failed')
-    this.field('small').textContent = reason
+    label(this.field('small'), reason)
     this.field('.actions').hidden = true
-    this.field('.result').textContent = ''
+    label(this.field('.result'), '')
     if (!host) this.signal.close()
     const dismiss = document.createElement('button')
     dismiss.className = 'outline'
-    dismiss.textContent = 'Dismiss'
+    label(dismiss, 'Dismiss')
     dismiss.onclick = () => { this.row.remove(); seats.delete(this.id); render() }
     this.row.append(dismiss)
     render()
@@ -168,13 +204,17 @@ class Seat {
       }
       const local = await description(this.pc)
       this.signal.send(JSON.stringify({ type: host ? 'offer' : 'answer', id: this.id, sdp: local }))
-    } catch (error) { this.end('Setup failed. ' + error.message) }
+    } catch (error) { this.end(knownError(error, 'Setup failed.')) }
+  }
+  showPath() {
+    label(this.field('small'), () => (this.client ? this.client + ' · ' : '') + t('Direct') + ' · ' + this.path)
   }
   async verify() {
     for (let attempt = 0; attempt <= 100 && !this.done; attempt++) {
       const path = selectedPath(await this.pc.getStats())
       if (path && !this.done && !this.recovering) {
-        this.field('small').textContent = (this.client ? this.client + ' · ' : '') + 'Direct · ' + path
+        this.path = path
+        this.showPath()
         return
       }
       await new Promise(resolve => setTimeout(resolve, 300))
@@ -187,7 +227,7 @@ class Seat {
       if (this.done) return
       await this.verify()
       this.channel.send(JSON.stringify(data))
-    }).catch(error => this.end(error.message))
+    }).catch(error => this.end(knownError(error, 'Data channel error.')))
     return this.outgoing
   }
   bind(channel) {
@@ -200,10 +240,10 @@ class Seat {
         clearTimeout(this.timer)
         this.state('Waiting')
         const ice = this.pc.sctp?.transport?.iceTransport
-        ice?.addEventListener('selectedcandidatepairchange', () => this.verify().catch(e => this.end(e.message)))
+        ice?.addEventListener('selectedcandidatepairchange', () => this.verify().catch(e => this.end(knownError(e, 'Data channel error.'))))
         if (!host) await this.send({ type: 'hello', client: 'Browser', name: el('name').value.trim(), initiativeVersion: 1, combatVersion: 1 })
         this.timer = setTimeout(() => this.end('Admission timed out.'), 120000)
-      } catch (error) { this.end(error.message) }
+      } catch (error) { this.end(knownError(error, 'Data channel error.')) }
     }
     // Keep ordered delivery across asynchronous route verification.
     let incoming = Promise.resolve()
@@ -226,13 +266,14 @@ class Seat {
           this.initiative = msg.initiativeVersion === 1
           this.name = msg.name
           this.row.dataset.client = msg.client
-          this.field('h3').textContent = msg.name
+          label(this.field('h3'), () => msg.name)
           this.field('.actions').hidden = false
-          this.field('small').textContent = this.client + ' · ' + this.field('small').textContent
+          this.showPath()
           this.state('Pending')
         } else if (!host && !this.admitted && msg.type === 'welcome') {
           this.combat = msg.combatVersion === 1
           this.initiative = msg.initiativeVersion === 1
+          if (msg.gameMode === 'digital') label(el('role'), 'Player · Connected play')
           this.admit()
         } else if (!host && this.admitted && this.initiative && validPrompt(msg) &&
             ['initiative','cancelInitiative'].includes(msg.type)) {
@@ -240,7 +281,7 @@ class Seat {
             prompt = { request: msg.request, encounter: msg.encounter }
             initiative.elements.die.value = ''
             initiative.elements.modifier.value = '0'
-            initiative.querySelector('button').textContent = 'Roll initiative'
+            label(initiative.querySelector('button'), 'Roll initiative')
             initiative.hidden = false
             initiative.elements.actionValue.focus()
           } else if (prompt?.request === msg.request && prompt.encounter === msg.encounter) {
@@ -287,7 +328,7 @@ class Seat {
     this.admitted = true
     this.field('.actions').hidden = true
     this.state('Connected', 'connected')
-    if (host) this.send({ type: 'welcome', sheetVersion: 1, initiativeVersion: this.initiative ? 1 : 0,
+    if (host) this.send({ type: 'welcome', gameMode: 'digital', sheetVersion: 1, initiativeVersion: this.initiative ? 1 : 0,
       combatVersion: this.combat ? 1 : 0 })
     render()
   }
@@ -295,26 +336,38 @@ class Seat {
     if (!this.admitted || this.pending) return
     this.pending = id
     this.lastRequest = id
-    this.field('.result').textContent = 'Waiting for a roll…'
+    label(this.field('.result'), 'Waiting for a roll…')
     this.replyTimer = setTimeout(() => {
       this.pending = null
-      this.field('.result').textContent = 'No test reply yet. The seat stays open.'
+      label(this.field('.result'), 'No test reply yet. The seat stays open.')
       render()
     }, 10000)
     this.send({ type: 'check', id })
   }
   result(id, value) {
-    this.field('.result').textContent = 'Check ' + id + ' · D100 rolled ' + value
+    label(this.field('.result'), 'Check {0} · D100 rolled {1}', id, value)
   }
 }
 
+function clearInvitation() {
+  label(el('status'), 'Closed')
+  el('status').classList.remove('open')
+  label(el('toggle'), 'Open lobby')
+  el('toggle').classList.remove('outline')
+  el('toggle').disabled = false
+  el('invite').hidden = true
+  el('link').value = ''
+  el('qr').replaceChildren()
+  el('closed').hidden = false
+}
+
 function openLobby() {
-  if (lobby) return
+  if (lobby || local) return
   const socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lobby')
   lobby = socket
   el('toggle').disabled = el('join').disabled = true
-  el('guestStatus').textContent = 'Contacting lobby…'
-  el('status').textContent = 'Opening'
+  label(el('guestStatus'), 'Contacting lobby…')
+  label(el('status'), 'Opening')
   socket.onopen = () => socket.send(JSON.stringify(host ? { type: 'create' } : { type: 'join', token: invitation }))
   socket.onmessage = event => {
     const msg = JSON.parse(event.data)
@@ -323,7 +376,7 @@ function openLobby() {
       el('nearby').hidden = !msg.searchable
       el('list').checked = false
       el('list').disabled = false
-      el('listing').textContent = 'Nearby players can find this table. You still approve each seat.'
+      label(el('listing'), 'Nearby players can find this table. You still approve each seat.')
       const link = location.origin + '/join#' + msg.token
       el('link').value = link
       const code = qrcode(0, 'M')
@@ -331,19 +384,19 @@ function openLobby() {
       code.make()
       el('qr').innerHTML = code.createSvgTag({ cellSize: 5, margin: 20 })
       el('toggle').disabled = false
-      el('toggle').textContent = 'Close lobby'
+      label(el('toggle'), 'Close lobby')
       el('toggle').classList.add('outline')
-      el('status').textContent = 'Open'
+      label(el('status'), 'Open')
       el('status').classList.add('open')
       el('invite').hidden = false
       el('closed').hidden = true
       if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
-        el('hint').textContent = 'Local link. Open the host page via its LAN address to invite other devices.'
+        label(el('hint'), 'Local link. Open the host page via its LAN address to invite other devices.')
     } else if (host && msg.type === 'listed') {
       el('list').checked = !!msg.code
       el('list').disabled = !!msg.unavailable
-      el('listing').textContent = msg.code ? 'Visible on Wi-Fi · Table ' + msg.code :
-        msg.unavailable ? 'Wi-Fi search unavailable. Share the QR code or link.' : 'Hidden from Wi-Fi search.'
+      label(el('listing'), msg.code ? 'Visible on Wi-Fi · Table {0}' :
+        msg.unavailable ? 'Wi-Fi search unavailable. Share the QR code or link.' : 'Hidden from Wi-Fi search.', msg.code)
     } else if (host && msg.type === 'peer') {
       if (seats.size >= 12) {
         const previous = [...seats.values()].find(s => s.done)
@@ -356,7 +409,7 @@ function openLobby() {
       seats.get(msg.id)?.negotiate(msg.sdp)
     } else if (!host && msg.type === 'offer') {
       stun = msg.stun
-      el('guestStatus').textContent = 'The host must approve your seat. Test rolls reply automatically.'
+      label(el('guestStatus'), 'The host must approve your seat. Test rolls reply automatically.')
       new Seat('host', socket).negotiate(msg.sdp)
     }
   }
@@ -364,24 +417,18 @@ function openLobby() {
     lobby = null
     el('toggle').disabled = el('join').disabled = false
     if (host) {
-      el('status').textContent = 'Closed'
-      el('status').classList.remove('open')
-      el('toggle').textContent = 'Open lobby'
-      el('toggle').classList.remove('outline')
-      el('invite').hidden = true
-      el('link').value = ''
-      el('qr').replaceChildren()
-      el('closed').hidden = false
-      el('closed').textContent = event.code === 1000 ? 'The invitation has expired. Direct connections stay active.' :
-        'Lobby unavailable. Existing direct connections stay active.'
+      clearInvitation()
+      label(el('closed'), event.code === 1000 ? 'The invitation has expired. Direct connections stay active.' :
+        'Lobby unavailable. Existing direct connections stay active.')
     } else if (!seats.size || event.code !== 1000) {
-      el('guestStatus').textContent = 'Invitation closed or unavailable. Ask the host for a new link.'
+      label(el('guestStatus'), 'Invitation closed or unavailable. Ask the host for a new link.')
     } else {
-      el('guestStatus').textContent = 'Signaling closed. Test rolls use the direct connection only.'
+      label(el('guestStatus'), 'Signaling closed. Test rolls use the direct connection only.')
     }
   }
 }
 
+label(el('count'), '{0} connected', 0)
 el('host').hidden = !host
 el('guest').hidden = host
 el('throw').onclick = async () => {
@@ -407,32 +454,32 @@ el('roll').onclick = () => {
 }
 el('copy').onclick = async () => {
   el('link').select()
-  try { await navigator.clipboard.writeText(el('link').value); el('copy').textContent = 'Copied' }
-  catch { el('copy').textContent = document.execCommand('copy') ? 'Copied' : 'Select' }
-  setTimeout(() => { el('copy').textContent = 'Copy' }, 1800)
+  try { await navigator.clipboard.writeText(el('link').value); label(el('copy'), 'Copied') }
+  catch { label(el('copy'), document.execCommand('copy') ? 'Copied' : 'Select') }
+  setTimeout(() => { label(el('copy'), 'Copy') }, 1800)
 }
 
 function logInitiative(name, msg) {
-  logRoll(name, { name: msg.physical ? 'Initiative · Physical' : 'Initiative',
+  logRoll(name, { name: () => msg.physical ? t('Initiative · Physical') : 'Initiative',
     value: msg.value, dice: [msg.die], bonus: msg.action + msg.modifier, outcome: 'RESULT', sides: 10 })
 }
 
 if (host) {
   for (const view of ['adventure','table','sheet']) el(view+'Tab').onclick = () => show(view)
   show('adventure')
-  desk = await workspace(seats,roll,show,(peer,msg) => {
+  desk = await workspace(seats,roll,show,setTableMode,(peer,msg) => {
     const parry = msg.kind === 'parry'
-    logRoll(peer.name,{ name:(parry?'Parry':'Attack')+' · '+msg.weapon, value:msg.die,
+    logRoll(peer.name,{ name:() => t(parry?'Parry':'Attack')+' · '+weaponName(msg), value:msg.die,
       dice:[msg.die], sides:100, target:msg.value, outcome:'RESULT' })
     if (!parry && msg.dice.length) {
       const { damage,multiplier } = attackResult(msg)
-      logRoll(peer.name,{ name:'Damage · '+msg.weapon, value:damage, dice:msg.dice,
+      logRoll(peer.name,{ name:() => t('Damage')+' · '+weaponName(msg), value:damage, dice:msg.dice,
         sides:10, bonus:msg.bonus, multiplier, outcome:'RESULT' })
     }
   })
 } else {
   initiative.elements.die.oninput = () => {
-    initiative.querySelector('button').textContent = initiative.elements.die.value ? 'Send result' : 'Roll initiative'
+    label(initiative.querySelector('button'), initiative.elements.die.value ? 'Send result' : 'Roll initiative')
   }
   function answer(declined) {
     const seat = seats.get('host')
@@ -453,12 +500,12 @@ if (host) {
   }
   initiative.onsubmit = event => { event.preventDefault(); answer(false) }
   el('decline').onclick = () => answer(true)
-  el('role').textContent = 'Player'
-  el('heading').textContent = 'Join a table'
-  el('subtitle').textContent = 'Connect directly to the game master.'
-  el('partyTitle').textContent = 'Connection'
-  el('emptyTitle').textContent = 'Ready to join'
-  el('emptyText').textContent = 'Once admitted, your device will answer test rolls automatically.'
+  label(el('role'), 'Player')
+  label(el('heading'), 'Join a table')
+  label(el('subtitle'), 'Connect directly to the game master.')
+  label(el('partyTitle'), 'Connection')
+  label(el('emptyTitle'), 'Ready to join')
+  label(el('emptyText'), 'Once admitted, your device will answer test rolls automatically.')
   el('form').onsubmit = event => {
     event.preventDefault()
     if (!el('name').value.trim()) return

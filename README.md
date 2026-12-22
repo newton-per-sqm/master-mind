@@ -15,19 +15,37 @@ Open [the local GM screen](http://127.0.0.1:8787/). The library starts with no l
 
 For phones on the same trusted Wi-Fi, start with `npm run lan` in place of `npm start`. Open the **printed LAN address** on the GM computer before inviting players. Choose a private interface with `HOST=192.168.1.25 npm run lan` when needed. The HTTP server and local address discovery use TCP and UDP port 8787 by default. Override with `PORT`. Set `STUN_URL` to an empty string to disable address discovery.
 
+## Language
+
+Master Mind 0.3.2 supports English and German. The table and join screens start in the first supported language in the browser's preference list, with English as the fallback. Use the selector at the top right to switch at any time. The choice is saved locally for this site when browser storage is available.
+
+The GM and each browser player choose independently. Switching keeps the connection, current encounter and pending player inputs intact. The separate character sheet window follows the GM. Dice notation and labels change with the interface. For example, a D100 in English is a W100 in German.
+
+Start or copy **Mist over Holm** in the language you want for its scenes and NPCs. After creation, the text is part of your adventure. Switching languages preserves saved text, character names, custom skills and equipment. Existing backups remain compatible.
+
+## Choose a game mode
+
+Select **Game mode** in the library to set the default for new adventures and the example. Each adventure keeps its own choice. Use the **Game mode** button in an open adventure to change it. Copies and backups preserve the selection. Earlier physical and digital adventures open in modes 2 and 3 respectively.
+
+1. **Free play** keeps scenes, NPC sheets and notes at hand. Roll physical dice and decide the turn order and damage at the table. Use **Damage / heal** to record a final amount on an NPC sheet. You decide changes to the NPC's condition.
+2. **Guided play** uses physical dice throughout. Add paper players, start combat and choose **Set participants**. Use **Enter initiative** for each player and **Enter NPC rolls** for the group. Master Mind sorts the order, tracks rounds and calculates hits and damage. Use **Make active** to give someone the turn. Choose **Player attack**, select the target and enter the D100 and any damage dice. The preview shows the HP change before you confirm. Use **Assign attacks** and **Resolve** for NPCs.
+3. **Connected play** is the initial default. Invite Hero Dossier and browser players. Initiative, attacks and parries start with digital dice. Players can choose physical dice for each request. Paper players can join the same encounter using the GM's controls.
+
+The two local modes run without a lobby. If a table is open, switching to local play asks for confirmation before closing the invitation and disconnecting players. Switching modes cancels outstanding requests and clears attack undo history. Free play pauses the current turn order. Return to guided or connected play to resume it.
+
 ## Prepare and play
 
-1. Select **Play example → The forest path** for the three-wolf encounter. To prepare your own game, use **New adventure**, choose a template or a one-shot and save. **Start run** creates an independent copy of a template. Choose a campaign to group runs. **Details** edits the session notes and preferred dice source.
+1. Select **Play example → The forest path** for the three-wolf encounter. To prepare your own game, use **New adventure**, choose a template or a one-shot and save. **Start run** creates an independent copy of a template. Choose a campaign to group runs. **Details** edits the session notes and game mode.
 2. Use **Edit scene** for public text, private clues, GM notes, checks, the starting scene and linked exits. **Player preview** is a local view of the public text. It sends nothing. Reorder scenes with the arrows. Duplicating a scene retains links to its NPCs.
-3. Choose **+ NPC or group**. Increase the member count for a group and enable **Combatant** for HP and attacks. Use **From library** to link the same characters across scenes or copy them independently. **Members** expands a group. Use **Sheet** to change one member, or **Damage / heal** to apply manual damage, local dice or one unused player roll.
-4. Choose **+ Paper player** or **Invite party**. For an unprepared session, **Quick table** opens the same live controls. Use **Adventures** to return without dropping connections.
+3. Choose **+ NPC or group**. Increase the member count for a group and enable **Combatant** for HP and attacks. Use **From library** to link the same characters across scenes or copy them independently. **Members** expands a group. Use **Sheet** to change one member, or **Damage / heal** to apply a final amount. Connected play also allows GM dice and unused player rolls.
+4. For the remaining steps select **Connected play**. Choose **+ Paper player** or **Invite party**. For an unprepared session, **Quick table** opens the same live controls. Use **Adventures** to return without dropping connections.
 5. Choose **Start combat**. Select the players and scene NPCs, then **Request initiative**. Hero Dossier 0.6.0 or later and current browser clients prompt the selected players. Each can roll, enter a physical D10 or decline. Use **Enter / roll** for a paper player, an older client, a declined roll or a lost connection. A 0.5.0 user can roll Initiative on the character sheet and the GM can assign that total once.
 6. Roll individually or select **Roll for selected NPCs**. Review D10 + Action + modifier, use **Tie ↑** for equal totals and confirm **Start round 1**. **Add participants** can defer a late arrival to the next round. **Next turn** advances the round and refreshes parries when the order wraps.
 7. Use **Assign attacks** and select a shared target or individual targets. Use **Resolve** on the attacker's turn. Enter physical dice or use the roll buttons. A parry may use shared skills or an assigned player roll. Check trait effects with the player. **Final total** already includes all modifiers. **Confirm action** updates the encounter and sends final damage to the affected player on compatible clients. Review a mismatch under **Seat**. **Undo last attack** is available while its previous values remain in memory.
 
 ## Interactive turns
 
-Use master-mind 0.3.0 with Hero Dossier 0.7.0 or a player browser loaded from this server. Each connection negotiates support after admission. The GM can mix interactive clients, older clients and paper players. Hero Dossier 0.6.0 still receives initiative prompts and uses manual combat.
+Use Master Mind 0.3.2 with Hero Dossier 0.7.1 or a player browser loaded from this server. Each connection negotiates support after admission. The GM can mix interactive clients, older clients and paper players. Hero Dossier 0.6.0 still receives initiative prompts and uses manual combat.
 
 - **Choose visible opponents.** The active NPCs you select for combat become targets by name. Check **Keep these NPCs hidden from players** to withhold a selection. Use **Player targets** to change the list. Only the current player sees the names, with up to 24 choices per offer. Future scenes, NPC statistics and GM notes stay private. After resuming a saved run, select targets again.
 - **Take a turn.** The player receives a weapon and target prompt when their turn starts. Hero Dossier uses the character selected at admission. Browser players can choose an example weapon or enter a custom one and supply the adjusted attack value. Roll digitally, or select **Physical dice**, enter the D100 and enter individual D10s on a hit. Players can pass. **Offer attack** repeats a cancelled or declined request.
@@ -45,7 +63,7 @@ Runs remember scenes, clues, NPCs, local seat labels, confirmed initiative, roun
 
 ## Invite the party
 
-Open **Table & rolls**. The first visit opens a temporary lobby. A localhost invitation only works on that computer.
+In **Connected play**, open **Table & rolls**. The first visit opens a temporary lobby. A localhost invitation only works on that computer.
 
 1. Share the same QR code or link with the group. The browser join screen asks for a display name. In [Hero Dossier 0.5.0 or later](https://github.com/newton-per-sqm/hero-dossier/releases/latest), open **Campaigns → Join master-mind**, scan the QR code or paste the link, check the selected character and tap **Join table**. The selected character supplies the display name. Scanning with a regular phone camera opens the browser player.
 2. Select **Admit** for each expected player. Each admitted seat has a separate connection to the GM. The candidate types under each seat identify the direct network path.

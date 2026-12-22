@@ -1,3 +1,53 @@
+# Game mode verification
+
+Master Mind 0.3.2 and the signed Hero Dossier 0.7.1 release build passed the following local checks. Run the browser checks below with Playwright Chromium installed. For the last command, install the APK on a disposable Android emulator with the example character available. Set `ANDROID_SERIAL` to that emulator and `TEST_HOST` to a trusted LAN address reachable from the emulator.
+
+```sh
+npm test
+npm run test:modes
+npm run test:adventure
+npm run test:languages
+npm run test:initiative
+npm run test:browser
+npm run test:blocked
+npm run test:recovery
+npm run test:android-modes
+```
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| Mode persistence | PASS | Both legacy dice sources and free play survived template copies and backup restoration. Unknown values were rejected. The library default and an individual run's mode survived reload. |
+| Free play | PASS | The GM entered final damage, checked that the NPC condition stayed unchanged, undid the HP change and recorded a note. Entering free play paused an existing encounter and kept its log. |
+| Guided play | PASS | Physical initiative sorted three wolves and a paper player. The GM overrode the turn and chose Wolf 2. A hit for 13 reduced its HP from 30 to 17. Undo restored 30. A critical miss dealt zero damage. A wolf then dealt 13 to the player. Both local flows opened zero WebSockets and generated zero digital rolls. |
+| Connected play | PASS | Cancelling a switch to local play kept a pending initiative request. Confirming disconnected the guest and cleared the prompt. A new invitation worked after returning to connected play. |
+| Android and browsers | PASS | Hero Dossier, two browser guests and a paper seat shared the table. Android displayed the mode and defaulted to digital initiative. Switching to physical and back worked. Direct combat continued after signaling and STUN stopped. The player received a parry request, applied 5 damage once and chose a weapon and target on their turn. |
+
+These checks used Chromium and an Android 16 API 36 x86_64 emulator on one computer. They did not cover a physical phone or separate internet connections.
+
+# Bilingual interface verification
+
+Master Mind 0.3.1 was tested locally with Node.js 26.13.1 and Chromium via Playwright. Follow the dependency setup below, then run the checks from the project directory.
+
+```sh
+npm test
+npm run test:languages
+npm run test:adventure
+npm run test:initiative
+npm run test:browser
+npm run test:blocked
+npm run test:recovery
+```
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| Language selection | PASS | German and English regional preferences, saved override after reload, English fallback, manual switching with storage disabled and translated validation errors. |
+| Adventure content | PASS | Created English and German examples. Custom text containing UI labels and literal markup stayed intact. The English interface restored the German run with the same combat results. |
+| Mixed-language combat | PASS | German GM and English player on a direct channel. After lobby closure the player parried, acknowledged 13 damage and changed language with a knife attack filled in. The GM confirmed 8 damage. The roll history and combat log changed language without replay. |
+| Character sheets | PASS | A browser fixture sent Hero Dossier messages over WebRTC. Both GM views followed language changes, retained expanded details, updated from 75 to 70 HP and cleared on revocation. |
+| Layout | PASS | Checked 360 and 390 px mobile views and a 1360 px desktop view. |
+
+This pass used browser profiles on one computer. It did not use an Android device or a second network. The Android checks below describe earlier versions.
+
 # Interactive combat verification
 
 Local checks on 22 December 2026 with master-mind 0.3.0, Hero Dossier 0.7.0, Android 16 API 36 x86_64 and Chromium. Install the dependencies as described below. Use `npm run test:initiative` for the browser flow and `npm run test:combat` with the signed 0.7.0 APK on a disposable emulator. The Android command requires `TEST_HOST` and `ANDROID_SERIAL` and fails if the client does not negotiate interactive turns.

@@ -12,7 +12,7 @@ const files = {
   '/': 'public/index.html', '/join': 'public/index.html',
   '/sheets.js': 'public/sheets.js',
   ...Object.fromEntries(['adventure.js','storage.js','combat.js','workspace.js','battle.js','forms.js','workspace.css',
-    'exchange.js','player.js','interaction.js']
+    'exchange.js','player.js','interaction.js','i18n.js','de.js','modes.js']
     .map(name => ['/' + name, 'public/' + name])),
   '/style.css': 'public/style.css', '/app.js': 'public/app.js', '/direct.js': 'public/direct.js',
   '/qrcode.js': 'node_modules/qrcode-generator/dist/qrcode.mjs', '/rolls.js': 'public/rolls.js'

@@ -1,41 +1,44 @@
+import { modeIds } from './modes.js'
+import { t } from './i18n.js'
+
 // Random IDs work on a private HTTP LAN as well as HTTPS.
 export const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),
   n => n.toString(16).padStart(2, '0')).join('')
 export const byId = (list, key) => list.find(item => item.id === key)
 export const members = book => book.groups.flatMap(group => group.members)
 export const scene = title => ({ id: id(), title, read: '', notes: '', checks: '', clues: [], exits: [], roster: [] })
-export const attack = () => ({ name: 'Strike', kind: 'melee', value: 45, count: 1, bonus: 0 })
+export const attack = () => ({ name: t('Strike'), kind: 'melee', value: 45, count: 1, bonus: 0 })
 export const npc = name => ({ id: id(), name, role: '', cue: '', notes: '', skills: '', action: 10,
   combatant: false, hp: 100, maxHp: 100, condition: '', attacks: [attack()] })
 export const able = n => n.combatant && n.hp >= 10 && !['Unconscious', 'Withdrawn', 'Deceased'].includes(n.condition)
 export function adventure(title, type = 'template') {
-  const first = scene('Opening scene')
+  const first = scene(t('Opening scene'))
   return { id: id(), type, title, campaign: '', notes: '', start: first.id, current: first.id,
     scenes: [first], groups: [], players: [], combat: null, updated: Date.now(), source: 'digital' }
 }
 
 export function example() {
-  const book = adventure('Nebel über Holm')
-  const [inn, pier, deck, forest] = book.scenes = ['The inn', 'The ferry landing', 'Below deck', 'The forest path'].map(scene)
+  const book = adventure(t('Mist over Holm'))
+  const [inn, pier, deck, forest] = book.scenes = [t('The inn'), t('The ferry landing'), t('Below deck'), t('The forest path')].map(scene)
   book.start = book.current = inn.id
-  inn.read = 'A brass bell sounds twice through the fog. The last ferry is about to leave.'
+  inn.read = t('A brass bell sounds twice through the fog. The last ferry is about to leave.')
   inn.exits = [pier.id]
-  pier.read = 'The ferryman calls Mara’s name. Somebody below deck answers.'
-  pier.notes = 'A double boarded yesterday.'
-  pier.checks = 'Perception −10'
-  pier.clues = [{ id: id(), text: 'Yesterday’s ticket', found: false }]
+  pier.read = t('The ferryman calls Mara’s name. Somebody below deck answers.')
+  pier.notes = t('A double boarded yesterday.')
+  pier.checks = t('Perception −10')
+  pier.clues = [{ id: id(), text: t('Yesterday’s ticket'), found: false }]
   pier.exits = [inn.id, deck.id, forest.id]
-  deck.read = 'Two deckhands stand guard beside a locked cabin.'
+  deck.read = t('Two deckhands stand guard beside a locked cabin.')
   deck.exits = [pier.id]
-  forest.read = 'A branch snaps. Three grey shapes slip between the pines.'
-  forest.notes = 'The pack guards a wounded cub. Food might distract them.'
+  forest.read = t('A branch snaps. Three grey shapes slip between the pines.')
+  forest.notes = t('The pack guards a wounded cub. Food might distract them.')
   forest.exits = [pier.id]
   for (const [location, name, actors] of [
-    [pier, 'Ivo', [{ ...npc('Ivo'), role: 'Ferryman', skills: 'Social 14 · Persuasion 48',
-      cue: 'Looks down when the bell rings.', notes: 'Protect the stowaway.' }]],
-    [deck, 'Deckhands', [1, 2].map(n => ({ ...npc('Deckhand ' + n), combatant: true, role: 'Guard' }))],
-    [forest, 'Wolves', [1, 2, 3].map(n => ({ ...npc('Wolf ' + n), role: 'Pack member', combatant: true,
-      action: 15, hp: 30, maxHp: 30, attacks: [{ name: 'Bite', value: 55, count: 2, bonus: 2, kind: 'natural' }] }))]
+    [pier, 'Ivo', [{ ...npc('Ivo'), role: t('Ferryman'), skills: t('Social 14 · Persuasion 48'),
+      cue: t('Looks down when the bell rings.'), notes: t('Protect the stowaway.') }]],
+    [deck, t('Deckhands'), [1, 2].map(n => ({ ...npc(t('Deckhand {0}', n)), combatant: true, role: t('Guard') }))],
+    [forest, t('Wolves'), [1, 2, 3].map(n => ({ ...npc('Wolf ' + n), role: t('Pack member'), combatant: true,
+      action: 15, hp: 30, maxHp: 30, attacks: [{ name: t('Bite'), value: 55, count: 2, bonus: 2, kind: 'natural' }] }))]
   ]) {
     const group = { id: id(), name, members: actors }
     book.groups.push(group)
@@ -118,7 +121,7 @@ const validCampaign = record({ id: token, title: name, notes: text, setting: tex
 const validBook = record({ id: token, type: choice('template','run'), title: name, campaign: choiceOrToken,
   notes: text, start: token, current: token, scenes: array(location,1), groups: array(record({
     id: token, name, members: array(character,1,100) })), players: array(record({ id: token, label: name })),
-  combat: optional(fight), updated: integer(0,8640000000000000), source: choice('physical','digital') })
+  combat: optional(fight), updated: integer(0,8640000000000000), source: choice(...modeIds) })
 
 export function validate(book) {
   const fail = () => { throw Error('Invalid adventure data or broken reference.') }

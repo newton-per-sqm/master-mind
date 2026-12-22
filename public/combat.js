@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { id, byId, token } from './adventure.js'
 
 export function encounter() {
@@ -68,7 +69,7 @@ export function damage(move, strike, { dice, total, skin, rage, attackerRage }) 
     return total
   }
   if (dice.length !== move.count || !dice.every(n => within(n,1,10))) {
-    throw Error('Enter exactly ' + move.count + ' D10 results from 1 to 10.')
+    throw Error(t('Enter exactly {0} D10 results from 1 to 10.', move.count))
   }
   let loss = Math.max(0,dice.reduce((a,b) => a+b,move.bonus))
   if (strike.critical) loss *= 2
@@ -103,3 +104,8 @@ export function reconcile(previous, sheet) {
   if (i >= 0) return { ...previous, reported: sheet.hp, pending: previous.pending.slice(i+1), conflict: false }
   return { ...previous, conflict: sheet.hp !== previous.reported }
 }
+
+// Standard conditions have stable names in existing backups. Other text is free-form.
+const conditions = ['Active', 'Unconscious', 'Deceased', 'Withdrawn', 'Wounded']
+export const conditionName = value => conditions.includes(value) ? t(value) : value
+export const conditionCode = value => conditions.find(code => t(code) === value) ?? value
