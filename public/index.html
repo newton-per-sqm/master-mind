@@ -47,16 +47,24 @@
       </svg>
       <span class="eyebrow" id="role">Game master</span>
       <h1 id="heading">Your table</h1>
-      <p id="subtitle">Invite your party and test a direct connection.</p>
+      <p id="subtitle">Invite your party, follow rolls and watch character stats.</p>
     </section>
-    <div class="grid">
+    <nav id="tabs" aria-label="Table views" hidden>
+      <button id="tableTab" aria-pressed="true" aria-controls="tablePanel">Table &amp; rolls</button>
+      <button id="sheetTab" aria-pressed="false" aria-controls="sheetPanel">Character sheets <span id="sheetCount">0</span></button>
+    </nav>
+    <div class="grid" id="tablePanel">
       <section id="host" class="card" hidden>
         <div class="row"><h2>Invitation</h2><span id="status" role="status">Closed</span></div>
         <div id="invite" hidden>
           <div id="qr" aria-label="Invitation QR code"></div>
           <label for="link">Shared invitation link</label>
           <div class="row"><input id="link" readonly><button id="copy">Copy</button></div>
-          <p id="hint">Scan to join in a browser, or paste this link into Hero Dossier.</p>
+          <p id="hint">Scan in Hero Dossier or use a phone camera to join in the browser.</p>
+          <div id="nearby" hidden>
+            <label><input id="list" type="checkbox"> List on Wi-Fi</label>
+            <small id="listing">Nearby players can find this table. You still approve each seat.</small>
+          </div>
         </div>
         <p id="closed">Closing the lobby keeps everyone already connected at the table.</p>
         <button id="toggle" class="wide">Open lobby</button>
@@ -101,7 +109,15 @@
       <ol id="feed" aria-live="polite"></ol>
     </section>
     </div>
-    <footer><span>Phase 1 · Connection test</span><span>Direct WebRTC only</span></footer>
+    <section id="sheetPanel" hidden>
+      <div class="row sheetHead">
+        <div><h2>Live character sheets</h2><small id="sharing"></small></div>
+        <button id="popout" class="outline">Open in new tab ↗</button>
+      </div>
+      <small id="popoutHelp" hidden>Allow pop-ups to open the second view.</small>
+      <div id="sheetGrid" class="sheetGrid"></div>
+    </section>
+    <footer><span>master-mind · Live table</span><span>Direct WebRTC only</span></footer>
   </main>
   <template id="seat">
     <article>

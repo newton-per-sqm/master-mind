@@ -56,3 +56,32 @@ select {padding:10px 15px;border:1px solid var(--line);border-radius:11px;font:i
 #feed time {margin-left:auto;color:#566860;font-size:13px;font-variant-numeric:tabular-nums}
 @media(max-width:940px){.banner svg{right:-75px;opacity:.72}.banner p{max-width:49%}.card{padding:20px}}
 @media(max-width:720px){.grid{grid-template-columns:100%}.banner{padding:22px}.banner svg{opacity:.42;right:-80px}.banner p{max-width:85%}.banner h1{font-size:38px}.brand{font-size:23px}header{padding:18px 4px}header .eyebrow{display:none}.row{gap:7px}.card{padding:17px}footer{flex-wrap:wrap}#empty{padding:30px 6px}#qr svg{width:148px}}
+#tabs {display:flex;gap:6px;margin:20px 0;background:#e8ebe1;border-radius:14px;padding:5px;width:fit-content}
+#tabs button {background:transparent;color:#365549}
+#tabs button[aria-pressed=true] {background:var(--green);color:white}
+#sheetCount {display:inline-block;min-width:23px;border-radius:16px;background:#fffefa;color:#205646;margin-left:4px}
+#nearby {border-top:1px solid var(--line);padding:12px 0 16px}
+#nearby label {display:flex;align-items:center;margin:0;font:600 15px system-ui;letter-spacing:0;text-transform:none;cursor:pointer}
+#list {width:18px;height:18px;min-height:0;margin:0 10px 0 0;accent-color:var(--green)}
+.sheetHead {margin:28px 0 18px;flex-wrap:wrap}
+.sheetGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start;gap:18px;margin-bottom:12px}
+.hero {overflow-wrap:anywhere;min-width:0}
+.hero .row {flex-wrap:wrap}
+.healthy {background:#e2efe6;color:#19573f}
+.caution,article[data-state=recovering] .state {background:#f8e6d4;color:#893b1b}
+.health {margin:20px 0 4px}
+.hero progress {display:block;width:100%;height:11px;border:none;border-radius:8px;overflow:hidden;appearance:none;background:#e5e9dd;--hp:#28755b}
+.hero progress.low {--hp:#b14a2a}
+.hero progress::-webkit-progress-bar {background:#e5e9dd}
+.hero progress::-webkit-progress-value {background:var(--hp);border-radius:8px}
+.hero progress::-moz-progress-bar {background:var(--hp);border-radius:8px}
+.stats {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:22px 0}
+.stats div {background:#f3f3e9;border-radius:12px;padding:12px 5px;text-align:center;font-size:14px}
+.stats strong {display:block;font:normal 30px Georgia,serif;margin:4px auto}
+.stats small {font-size:13px}
+.hero summary {color:var(--green);cursor:pointer;font-weight:600;line-height:2}
+.hero details {border-top:1px solid var(--line);padding-top:12px}
+.hero h3 {margin:18px 0 8px;color:#577066}
+.skill {border-bottom:1px solid var(--line);padding:5px 0}
+.emptySheets {grid-column:1/-1;text-align:center;padding:56px 20px}
+@media(max-width:520px){#tabs{width:100%}#tabs button{flex:1;padding:8px 4px;font-size:14px}.stats div{font-size:12px}}

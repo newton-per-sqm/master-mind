@@ -4,10 +4,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createLobby } from '../server.js'
-import { find, prepare, screen, tap } from './device.js'
+import { adb, find, prepare, screen, tap, toggleShare } from './device.js'
 import { discovery } from '../discovery.js'
 
-const android = process.argv.includes('--android')
+const sheets = process.argv.includes('--sheet')
+const android = sheets || process.argv.includes('--android')
 const host = process.env.TEST_HOST || '127.0.0.1'
 if (android && !process.env.TEST_HOST)
   throw Error('Set TEST_HOST to the test machine’s LAN IPv4 address so both devices can use the same link.')
@@ -44,7 +45,7 @@ try {
   const invitation = await gm.locator('#link').inputValue()
   await guest.goto(invitation)
   await guest.locator('#name').fill('Mara')
-  if (android) await prepare(invitation)
+  if (android) await prepare(invitation, sheets)
   if (android) await tap(/^(Join table|Tisch beitreten)$/)
   await guest.locator('#join').click()
   const expected = android ? 2 : 1
@@ -85,6 +86,56 @@ try {
     console.log('Matched at both ends:', await gm.locator('.result').allTextContents())
   }
   assert.equal(await gm.locator('#feed li').count(), 0)
+  if (sheets) {
+    const client = gm.locator('article[data-client="Hero Dossier"]')
+    assert.equal(await client.locator('h3').innerText(), 'Mara Falk')
+    assert.equal(await gm.locator('.hero').count(), 0)
+    await toggleShare()
+    await gm.locator('#sheetTab').click()
+    await gm.locator('.hero').waitFor()
+    assert.equal(await gm.locator('.hero h2').innerText(), 'Mara Falk')
+    assert.equal(await gm.locator('.hero .stats strong').count(), 3)
+    assert.equal(await guest.locator('.hero').count(), 0)
+    const hp = Number(await gm.locator('progress').getAttribute('value'))
+    const popup = gm.waitForEvent('popup')
+    await gm.locator('#popout').click()
+    const view = await popup
+    await view.locator('progress').waitFor()
+    await tap(/^(Characters|Charaktere)$/)
+    await tap(/^(Play|Spielen)$/)
+    await tap(/^−5$/)
+    await view.waitForFunction(old => document.querySelector('progress').value < old, hp)
+    const changed = Number(await view.locator('progress').getAttribute('value'))
+    assert.equal(await gm.locator('progress').getAttribute('value'), String(changed))
+    await gm.locator('summary').click()
+    await gm.screenshot({path: 'artifacts/sheets.png', fullPage: true})
+    console.log('Sheet visible on both GM views. HP:', hp, '→', changed)
+    await tap(/^\+5$/)
+    await gm.locator('#tableTab').click()
+    const service = await adb('shell', 'dumpsys', 'activity', 'services', 'de.heldenakte.htbah')
+    assert.match(service, /TableService/)
+    assert.match(service, /isForeground=true/)
+    await adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    await adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')
+    try {
+      await delay(15000)
+      await gm.locator('#roll').click()
+      await gm.waitForFunction(() => [...document.querySelectorAll('.result')].filter(
+        r => r.textContent.startsWith('Check 3 · D100 rolled ')).length === 2)
+      console.log('Android replied while backgrounded with the screen off.')
+    } finally {
+      await adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+      await adb('shell', 'wm', 'dismiss-keyguard')
+      await adb('shell', 'am', 'start', '-W', '-n', 'de.heldenakte.htbah/.MainActivity')
+    }
+    await tap(/^(Campaigns|Kampagnen)$/)
+    await tap(/^master-mind · (Connected|Verbunden)$/)
+    await toggleShare()
+    await view.locator('progress').waitFor({state:'detached'})
+    assert.equal(await gm.locator('.hero').count(), 0)
+    console.log('Revocation cleared both GM views.')
+    await view.close()
+  }
   await guest.locator('#die').selectOption('20')
   await guest.locator('#throw').click()
   await gm.locator('#feed li').waitFor()
@@ -92,14 +143,14 @@ try {
   assert.equal(await gm.locator('#feed b').innerText(), await guest.locator('#feed b').innerText())
   console.log('Browser roll:', await gm.locator('#feed small').innerText())
   if (android) {
-    await tap(/^(Back to campaigns|Zurück zu Kampagnen)$/)
+    if (!sheets) await tap(/^(Back to campaigns|Zurück zu Kampagnen)$/)
     await tap(/^(Dice|Würfel)$/)
     await tap(/^D6$|^W6$/)
     await tap(/^Roll 1D6$|^1W6 würfeln$/)
     await gm.waitForFunction(() => document.querySelectorAll('#feed li').length === 2)
     const first = gm.locator('#feed li').first()
     const value = (await find(/^(Individual rolls|Einzelwürfe)/)).text.match(/\d+$/)[0]
-    assert.equal(await first.locator('strong').innerText(), 'Hero Dossier')
+    assert.equal(await first.locator('strong').innerText(), sheets ? 'Mara Falk' : 'Hero Dossier')
     assert.equal(await first.locator('b').innerText(), value)
     assert.ok((await first.locator('small').innerText()).includes('1D6 · [' + value + ']'))
     assert.equal(await guest.locator('#feed li').count(), 1)

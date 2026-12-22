@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import WebSocket from 'ws'
+import { validSheet } from '../public/sheets.js'
+import { searchReplies } from '../table-search.js'
 import { createLobby } from '../server.js'
 import { lanHost, lanPeers } from '../discovery.js'
 import { validDescription, selectedPath, iceServers } from '../public/direct.js'
@@ -112,4 +114,27 @@ test('expired room links stop admitting players', async t => {
   const guest = await connect()
   write(guest, {type:'join', token})
   assert.equal((await once(guest, 'close'))[0], 1008)
+})
+
+test('only bounded character sheets with consistent health and stats are rendered', () => {
+  const sheet = {
+    name: 'Mara', profession: 'Scout', hp: 87, maxHp: 100, unconscious: false, rage: false,
+    groups: Array(3).fill({aptitude: 12, inspiration: 1, maximum: 2}),
+    skills: [{name: 'Sailing', group: 0, value: 44}], advantages: [], disadvantages: [],
+    traits: [], weapons: ['Bow'], truncated: false
+  }
+  assert.ok(validSheet(sheet))
+  for (const change of [{hp: -1}, {hp: 101}, {maxHp: 0}, {hp: '80'}, {groups: []}, {name: 42},
+      {skills: [null]}, {skills: Array(81).fill(sheet.skills[0])}, {weapons: [42]}, {rage: 1}]) {
+    assert.ok(!validSheet({...sheet, ...change}))
+  }
+})
+
+test('Wi-Fi search exposes only listed tickets and only for a valid query', () => {
+  const rooms = [{token: 'hidden'}, {token: 'private', listing: {code: '123ABC', ticket: 'ticket'}}]
+  const query = 'MM1 12345678-9abc-4def-8123-456789abcdef'
+  assert.deepEqual(searchReplies(query, 8787, rooms), [query + ' 8787 123ABC ticket'])
+  assert.deepEqual(searchReplies('invalid', 8787, rooms), [])
+  assert.deepEqual(searchReplies(query, 0, rooms), [])
+  assert.deepEqual(searchReplies(query, 8787, [{token:'hidden'}]), [])
 })

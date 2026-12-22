@@ -1,3 +1,4 @@
+import { sheetView, validSheet } from './sheets.js'
 import qrcode from './qrcode.js'
 import { iceServers, selectedPath, validDescription } from './direct.js'
 import { validateRoll, formatRoll } from './rolls.js'
@@ -6,6 +7,7 @@ const el = id => document.getElementById(id)
 const host = location.pathname !== '/join'
 const seats = new Map()
 const invitation = location.hash.slice(1)
+const renderSheets = host ? sheetView(seats) : () => {}
 let lobby, stun = '', check = 0
 
 function render() {
@@ -14,7 +16,9 @@ function render() {
   el('count').textContent = members.length + ' connected'
   el('testArea').hidden = !host || !members.length
   el('playerDice').hidden = host || !members.length
-  el('roll').disabled = members.some(p => p.pending)
+  el('roll').disabled = members.some(p => p.pending || p.recovering)
+  el('throw').disabled = members.some(p => p.recovering)
+  renderSheets()
   if (!host) {
     const active = [...seats.values()].some(p => !p.done)
     el('leave').hidden = !active
@@ -80,8 +84,25 @@ class Seat {
     render()
     this.timer = setTimeout(() => this.end('Direct connection timed out. Try another network.'), 25000)
     this.pc.onconnectionstatechange = () => {
-      if (['disconnected', 'failed', 'closed'].includes(this.pc.connectionState))
+      if (this.done) return
+      const state = this.pc.connectionState
+      if (state === 'disconnected' && !this.recovering) {
+        this.recovering = true
+        this.state('Reconnecting…', 'recovering')
+        this.recoveryTimer = setTimeout(() => this.end('Connection timed out. Rejoin using an open invitation.'), 30000)
+        render()
+      } else if (state === 'connected' && this.recovering) {
+        this.recovering = false
+        clearTimeout(this.recoveryTimer)
+        this.verify().then(() => {
+          if (this.done || this.recovering) return
+          if (this.admitted) this.state('Connected', 'connected')
+          else this.state(this.client ? 'Pending' : 'Waiting')
+          render()
+        }).catch(error => this.end(error.message))
+      } else if (['failed', 'closed'].includes(state)) {
         this.end('Direct connection lost. Rejoin using an open invitation.')
+      }
     }
     this.pc.ondatachannel = event => {
       if (host || this.channel || event.channel.label !== 'table-v1') return this.end('Unexpected data channel.')
@@ -96,6 +117,8 @@ class Seat {
   end(reason) {
     if (this.done) return
     this.done = true
+    this.sheet = null
+    clearTimeout(this.recoveryTimer)
     this.admitted = false
     clearTimeout(this.timer)
     clearTimeout(this.replyTimer)
@@ -126,13 +149,13 @@ class Seat {
     } catch (error) { this.end('Setup failed. ' + error.message) }
   }
   async verify() {
-    for (let attempt = 0; attempt <= 10 && !this.done; attempt++) {
+    for (let attempt = 0; attempt <= 100 && !this.done; attempt++) {
       const path = selectedPath(await this.pc.getStats())
-      if (path && !this.done) {
+      if (path && !this.done && !this.recovering) {
         this.field('small').textContent = (this.client ? this.client + ' · ' : '') + 'Direct · ' + path
         return
       }
-      await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 300))
     }
     throw new Error('Direct route could not be verified.')
   }
@@ -157,13 +180,21 @@ class Seat {
         this.timer = setTimeout(() => this.end('Admission timed out.'), 120000)
       } catch (error) { this.end(error.message) }
     }
-    channel.onmessage = async event => {
+    // Keep ordered delivery across asynchronous route verification.
+    let incoming = Promise.resolve()
+    let queued = 0
+    channel.onmessage = event => {
+      if (++queued > 64) return this.end('Too many queued messages.')
+      incoming = incoming.then(() => handle(event)).finally(() => { queued-- })
+    }
+    const handle = async event => {
+      if (this.done) return
       try {
-        if (typeof event.data !== 'string' || event.data.length > 2048) throw new Error('Invalid message.')
+        if (typeof event.data !== 'string' || event.data.length > (this.admitted && this.client === 'Hero Dossier' ? 65536 : 2048)) throw new Error('Invalid message.')
         const msg = JSON.parse(event.data)
         await this.verify()
         if (host && !this.client && msg.type === 'hello' && ['Browser', 'Hero Dossier'].includes(msg.client) &&
-            typeof msg.name === 'string' && msg.name.trim() && msg.name.length <= 32) {
+            typeof msg.name === 'string' && msg.name.trim() && msg.name.length <= (msg.client === 'Hero Dossier' ? 80 : 32)) {
           this.client = msg.client
           this.row.dataset.client = msg.client
           this.field('h3').textContent = msg.name
@@ -177,6 +208,10 @@ class Seat {
           const value = roll()
           await this.send({ type: 'result', id: msg.id, value })
           this.result(msg.id, value)
+        } else if (host && this.admitted && this.client === 'Hero Dossier' && msg.type === 'sheet' &&
+                   (msg.sheet === null || validSheet(msg.sheet))) {
+          this.sheet = msg.sheet
+          renderSheets()
         } else if (host && this.admitted && msg.type === 'roll' && validateRoll(msg, this.sequence)) {
           this.sequence = msg.id
           logRoll(this.field('h3').textContent, msg)
@@ -186,6 +221,10 @@ class Seat {
           clearTimeout(this.replyTimer)
           this.result(msg.id, msg.value)
           render()
+        } else if (host && this.admitted && msg.type === 'result' && Number.isSafeInteger(msg.id) &&
+                   msg.id > 0 && msg.id <= this.lastRequest) {
+          // A delayed automatic check is harmless, even after a newer request.
+          return
         } else this.end('Unexpected message.')
       } catch { this.end('Invalid message or direct route.') }
     }
@@ -196,14 +235,19 @@ class Seat {
     this.admitted = true
     this.field('.actions').hidden = true
     this.state('Connected', 'connected')
-    if (host) this.send({ type: 'welcome' })
+    if (host) this.send({ type: 'welcome', sheetVersion: 1 })
     render()
   }
   request(id) {
     if (!this.admitted || this.pending) return
     this.pending = id
+    this.lastRequest = id
     this.field('.result').textContent = 'Waiting for a roll…'
-    this.replyTimer = setTimeout(() => this.end('No response from this player.'), 10000)
+    this.replyTimer = setTimeout(() => {
+      this.pending = null
+      this.field('.result').textContent = 'No test reply yet. The seat stays open.'
+      render()
+    }, 10000)
     this.send({ type: 'check', id })
   }
   result(id, value) {
@@ -223,6 +267,10 @@ function openLobby() {
     const msg = JSON.parse(event.data)
     if (host && msg.type === 'created') {
       stun = msg.stun
+      el('nearby').hidden = !msg.searchable
+      el('list').checked = false
+      el('list').disabled = false
+      el('listing').textContent = 'Nearby players can find this table. You still approve each seat.'
       const link = location.origin + '/join#' + msg.token
       el('link').value = link
       const code = qrcode(0, 'M')
@@ -238,8 +286,18 @@ function openLobby() {
       el('closed').hidden = true
       if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
         el('hint').textContent = 'Local link. Open the host page via its LAN address to invite other devices.'
+    } else if (host && msg.type === 'listed') {
+      el('list').checked = !!msg.code
+      el('list').disabled = !!msg.unavailable
+      el('listing').textContent = msg.code ? 'Visible on Wi-Fi · Table ' + msg.code :
+        msg.unavailable ? 'Wi-Fi search unavailable. Share the QR code or link.' : 'Hidden from Wi-Fi search.'
     } else if (host && msg.type === 'peer') {
-      if (seats.size >= 12) return
+      if (seats.size >= 12) {
+        const previous = [...seats.values()].find(s => s.done)
+        if (!previous) return
+        previous.row.remove()
+        seats.delete(previous.id)
+      }
       new Seat(msg.id, socket).negotiate()
     } else if (host && msg.type === 'answer') {
       seats.get(msg.id)?.negotiate(msg.sdp)
@@ -282,6 +340,11 @@ el('throw').onclick = async () => {
     sides, value, bonus: 0, multiplier: 1, reroll: false, flash: false, outcome: 'RESULT' }
   await seat.send(msg)
   if (!seat.done) logRoll(el('name').value.trim(), msg)
+}
+el('list').onchange = () => {
+  if (!host || lobby?.readyState !== WebSocket.OPEN) return
+  el('list').disabled = true
+  lobby.send(JSON.stringify({ type: 'list', enabled: el('list').checked }))
 }
 el('toggle').onclick = () => lobby ? lobby.close(1000) : openLobby()
 el('roll').onclick = () => {

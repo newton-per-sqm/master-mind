@@ -11,7 +11,10 @@
     "test": "node --test test/*.test.js",
     "test:browser": "node test/table.js",
     "test:blocked": "node test/blocked.js",
-    "test:android": "node test/table.js --android"
+    "test:android": "node test/table.js --android",
+    "test:sheets": "node test/table.js --sheet",
+    "test:search": "node test/search.js",
+    "test:recovery": "node test/recovery.js"
   },
   "dependencies": {
     "qrcode-generator": "2.0.4",
