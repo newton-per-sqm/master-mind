@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createLobby } from '../server.js'
-import { adb, find, prepare, screen, tap, toggleShare } from './device.js'
+import { adb, find, prepare, screen, tap, toggleShare, returnToSheet } from './device.js'
 import { discovery } from '../discovery.js'
 
 const sheets = process.argv.includes('--sheet')
@@ -102,8 +102,7 @@ try {
     await gm.locator('#popout').click()
     const view = await popup
     await view.locator('progress').waitFor()
-    await tap(/^(Characters|Charaktere)$/)
-    await tap(/^(Play|Spielen)$/)
+    await returnToSheet()
     await tap(/^−5$/)
     await view.waitForFunction(old => document.querySelector('progress').value < old, hp)
     const changed = Number(await view.locator('progress').getAttribute('value'))

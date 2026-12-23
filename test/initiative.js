@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createLobby } from '../server.js'
 import { discovery } from '../discovery.js'
-import { adb, prepare, find, tap, toggleShare, screen, throwDice } from './device.js'
+import { adb, prepare, find, tap, toggleShare, screen, throwDice, returnToSheet } from './device.js'
 import { browserCombat, androidAttack } from './player-combat.js'
 
 const legacy = process.argv.includes('--legacy')
@@ -89,9 +89,7 @@ try {
   await button(gm,'Roll for selected NPCs').click()
   if (android) {
     if (legacy) {
-      await tap(/^(Characters|Charaktere)$/)
-      await tap(/^(Play|Spielen)$/)
-      await find(/^Mara Falk$/)
+      await returnToSheet()
       await adb('shell','input','swipe','510','1750','510','360','300')
       await tap(/^Initiative$/)
       await tap(/^(Roll initiative|Initiative würfeln)$/)
@@ -194,8 +192,7 @@ try {
       await tap(/^(Apply damage|Schaden übernehmen)$/)
       await gm.getByText(/Applied in Hero Dossier/).waitFor()
     }
-    await tap(/^(Characters|Charaktere)$/)
-    await tap(/^(Play|Spielen)$/)
+    await returnToSheet()
     if (!interactive) await tap(/^−5$/)
     await gm.waitForFunction(old=>document.querySelector('.hero progress').value===old-5,hp)
     assert.match(await turn('Mara Falk').innerText(),new RegExp((hp-5)+' HP'))

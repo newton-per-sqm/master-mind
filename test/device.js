@@ -33,6 +33,14 @@ export async function tap(pattern) {
   await adb('shell', 'input', 'tap', String(x), String(y))
 }
 
+export async function returnToSheet() {
+  await tap(/^(Characters|Charaktere)$/)
+  // Older Hero Dossier builds always reopen the character list.
+  const next = await find(/^(Character sheet|Charakterbogen|Play|Spielen)$/)
+  if (/^(Play|Spielen)$/.test(next.text)) await tap(/^(Play|Spielen)$/)
+  await find(/^Mara Falk$/)
+}
+
 export async function throwDice() {
   await tap(/^(Throw|Werfen)$/)
   await delay(1900)
