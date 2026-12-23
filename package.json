@@ -17,6 +17,7 @@
     "test:mixed": "node test/initiative.js --android",
     "test:combat": "node test/initiative.js --android --interactive",
     "test:android-modes": "node test/initiative.js --android --interactive --modes",
+    "test:android-tray": "node test/initiative.js --android --interactive --modes --tray",
     "test:legacy": "node test/initiative.js --legacy",
     "test:blocked": "node test/blocked.js",
     "test:android": "node test/table.js --android",

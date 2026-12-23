@@ -64,12 +64,12 @@ export function strike(move, hit, modifier, spent, defense) {
 }
 export function damage(move, strike, { dice, total, skin, rage, attackerRage }) {
   if (!strike.damaging) return 0
+  if (!Array.isArray(dice) || dice.length !== move.count || !dice.every(n => within(n,1,10))) {
+    throw Error(t('Enter exactly {0} D10 results from 1 to 10.', move.count))
+  }
   if (total != null) {
     if (!within(total,0,10000000)) throw Error('Enter a non-negative final total.')
     return total
-  }
-  if (dice.length !== move.count || !dice.every(n => within(n,1,10))) {
-    throw Error(t('Enter exactly {0} D10 results from 1 to 10.', move.count))
   }
   let loss = Math.max(0,dice.reduce((a,b) => a+b,move.bonus))
   if (strike.critical) loss *= 2

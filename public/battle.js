@@ -353,7 +353,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
       ${columns(field(t('D10 values'),'dice'),physical ? '' : btn(t('Roll damage'),'rollDamage'))}
       ${tick(t('Attacker in blood rage ×2'),'attackerRage')}${tick(t('Tough skin ÷2'),'skin')}
       ${tick(t('Defender in blood rage ×2'),'rage','yes',s?.rage)}
-      ${tick(t('Use final damage instead'),'final')}${number(t('Final total · all effects included'),'total','',0,10000000,false)}</fieldset>
+      ${tick(t('Adjust damage after rolling'),'final')}${number(t('Final total · all effects included'),'total','',0,10000000,false)}</fieldset>
       <div id="damagePreview" class="sample" aria-live="polite"></div>`
     edit(t('Resolve attack'),html, (d,data,form) => {
       if (!preview || preview.state !== JSON.stringify(d) || s !== sheet(key) || hp !== life.get(key)) {
@@ -403,7 +403,7 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
           const after=hurt(+d.hp,loss)
           const method=[methods.hit,parry && (selectedRoll?'Player roll':methods.block),
             result.damaging && (d.final?'Final total':methods.dice)].filter(Boolean).join(' / ')
-          const math = result.damaging && !d.final ? [dice.join(' + ')+' ('+t('bonus')+' '+move.bonus+')',result.critical && t('critical ×2'),
+          const math = result.damaging && d.final ? '[' + dice.join(', ') + ']' : result.damaging ? [dice.join(' + ')+' ('+t('bonus')+' '+move.bonus+')',result.critical && t('critical ×2'),
             d.attackerRage && t('attack ×2'),result.half && t('parry ÷2'),d.skin && t('skin ÷2'),d.rage && t('rage ×2')].filter(Boolean).join(' · ') : ''
           box.textContent=[resultName(result.label),sourceName(method),math,t('{0} damage',loss),d.hp+' → '+after.hp+' '+t('HP')+' · '+conditionName(after.condition)].filter(Boolean).join(' · ')
           preview={ state,result,loss,after,source:method }
@@ -463,7 +463,6 @@ export function battle({ seats, roll, change, draw, log, previousHP, getBook, sc
         }
       }
       refreshFeed()
-      form.querySelector('[data-do=rollhit]').click()
     })
   }
 

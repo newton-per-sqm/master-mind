@@ -148,6 +148,10 @@ try {
     await tap(/^(Dice|Würfel)$/)
     await tap(/^D6$|^W6$/)
     await tap(/^Roll 1D6$|^1W6 würfeln$/)
+    if (process.argv.includes('--tray')) {
+      await tap(/^(Throw|Werfen)$/)
+      await tap(/^(Keep roll|Übernehmen)$/)
+    }
     await gm.waitForFunction(() => document.querySelectorAll('#feed li').length === 2)
     const first = gm.locator('#feed li').first()
     const value = (await find(/^(Individual rolls|Einzelwürfe)/)).text.match(/\d+$/)[0]
@@ -162,6 +166,10 @@ try {
     await tap(/^(Leave table|Tisch verlassen)$/)
     await gm.locator('article[data-client="Hero Dossier"][data-state="failed"]').waitFor()
     await tap(/^Roll 1D6$|^1W6 würfeln$/)
+    if (process.argv.includes('--tray')) {
+      await tap(/^(Throw|Werfen)$/)
+      await tap(/^(Keep roll|Übernehmen)$/)
+    }
     await delay(500)
     assert.equal(await gm.locator('#feed li').count(), 2)
     console.log('No new Android rolls shared after leaving.')

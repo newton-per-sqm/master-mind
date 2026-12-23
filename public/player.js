@@ -33,6 +33,8 @@ export function receiveCombat(peer, msg, roll) {
       'Action reversed by the GM. Check your sheet for any correction.', msg.amount)
     return
   }
+  // Keep the accepted D100 and weapon with this one request, including across language changes.
+  const turn = {}
   queue.push({ key, run: () => {
     const answer = fields => {
       if (queue[0]?.key !== key || !peer.admitted) return
@@ -45,7 +47,8 @@ export function receiveCombat(peer, msg, roll) {
         <p>${msg.before} → ${msg.after} ${t('HP')} · ${t('Record this on your sheet.')}</p>
         <button type="button">${t('Acknowledge')}</button>`
       panel.querySelector('button').onclick = () => answer({status:'manual'})
-    } else actionForm(msg, roll, answer)
+    } else if (turn.hit) damageForm(msg, turn.hit, roll, answer)
+    else actionForm(msg, roll, answer, turn)
   } })
   if (queue.length === 1) display()
 }
@@ -64,6 +67,7 @@ export function refreshCombat() {
   queue[0].run()
   if (!form) return
   const next = panel.querySelector('form')
+  if (!next) return
   for (const input of form.elements) {
     if (!input.name || (input.name === 'skill' && input.value === input.defaultValue)) continue
     const field = next.elements[input.name]
@@ -73,7 +77,29 @@ export function refreshCombat() {
   next.dispatchEvent(new Event('input'))
 }
 
-function actionForm(msg, roll, answer) {
+function finishAction(msg, result, answer) {
+  const attack = msg.kind === 'attack'
+  label(notice, () => weaponName({ ...result, kind:msg.kind })+' · '+t('D100')+' '+result.die+' / '+result.value+
+    (attack ? ' · '+t(check(result.die,result.value))+
+      (result.dice.length ? ' · '+result.count+t('D10')+' ['+result.dice.join(', ')+']' : '')+
+      ' · '+t('{0} damage proposed', attackResult(result).damage) : ' · '+t('Sent to GM')))
+  answer(result)
+}
+
+function damageForm(msg, hit, roll, answer) {
+  const target = msg.targets[hit.target]
+  panel.innerHTML = `<span class="eyebrow">${t('Your turn · Round {0}', msg.round)}</span>
+    <h2>${t(check(hit.die,hit.value))} · ${t('D100')} ${hit.die} / ${hit.value}</h2>
+    <p></p><button type="button">${t('Roll damage')} · ${hit.count}${t('D10')}</button>`
+  panel.querySelector('p').textContent = weaponName({...hit,kind:msg.kind})+' → '+target
+  panel.querySelector('button').onclick = () => {
+    if (queue[0]?.key !== msg.encounter + msg.request || hit.dice.length) return
+    hit.dice = Array.from({length:hit.count},()=>roll(10))
+    finishAction(msg,hit,answer)
+  }
+}
+
+function actionForm(msg, roll, answer, turn) {
   const attack = msg.kind === 'attack'
   panel.innerHTML = `<form>
     <span class="eyebrow">${attack ? t('Your turn · Round {0}', msg.round) : t('Incoming attack')}</span>
@@ -121,6 +147,7 @@ function actionForm(msg, roll, answer) {
   form.querySelector('[type=button]').onclick = () => answer({declined:true})
   form.onsubmit = e => {
     e.preventDefault()
+    if (turn.hit || !form.isConnected) return
     const physical = el.physical.checked
     const preset = attack ? el.custom.disabled : el.skill.value === el.skill.defaultValue
     const weapon = attack ? (preset ? weapons[+el.preset.value][0] : el.custom.value) : (preset ? 'Action' : el.skill.value)
@@ -134,16 +161,18 @@ function actionForm(msg, roll, answer) {
       Object.assign(result,{ target:+el.target.value, count:+el.count.value, bonus:+el.bonus.value,
         rage:el.rage.checked, dice:[] })
       if (!outcome.toLowerCase().includes('miss')) {
-        result.dice = physical ? el.dice.value.trim().split(/[\s,+]+/).map(Number) :
-          Array.from({length:result.count},()=>roll(10))
+        if (!physical) {
+          turn.hit = result
+          display()
+          return
+        }
+        result.dice = el.dice.value.trim().split(/[\s,+]+/).map(Number)
         if (result.dice.length !== result.count || !result.dice.every(n=>Number.isInteger(n) && n>=1 && n<=10)) {
           error.textContent = t('Enter {0} D10 values between 1 and 10.', result.count)
           return
         }
       }
     }
-    label(notice, () => weaponName({ ...result, kind:msg.kind })+' · '+t('D100')+' '+result.die+' / '+result.value+
-      (attack ? ' · '+t(outcome)+' · '+t('{0} damage proposed', attackResult(result).damage) : ' · '+t('Sent to GM')))
-    answer(result)
+    finishAction(msg,result,answer)
   }
 }

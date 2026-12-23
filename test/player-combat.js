@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { find, tap } from './device.js'
+import { adb, find, tap, throwDice } from './device.js'
 
 const button = (root,name) => root.getByRole('button',{name,exact:true})
 const click = (root,name) => button(root,name).click()
@@ -22,12 +22,37 @@ export async function androidAttack(gm) {
   await tap(/^Wolf 2$/)
   await tap(/^(Knife|Messer)$/)
   await tap(/^Revolver$/)
+  if (process.argv.includes('--tray')) {
+    // Maximize the chance of exercising the damage stage without replacing the app's RNG.
+    await tap(/^0$/)
+    await adb('shell','input','keyevent','KEYCODE_MOVE_END','KEYCODE_DEL')
+    await adb('shell','input','text','30')
+    await adb('shell','input','keyevent','KEYCODE_BACK')
+    await find(/^(Target value|Zielwert) 100/)
+  }
   await tap(/^(Roll attack|Angriff würfeln)$/)
   const review = button(gm,'Review attack')
+  let proposed
+  if (process.argv.includes('--tray')) {
+    await throwDice()
+    const action = await find(/^(Send result|Ergebnis senden|Roll damage|Schaden würfeln)$/)
+    if (/damage|Schaden/.test(action.text)) {
+      assert.equal(await review.count(),0)
+      await tap(/^(Roll damage|Schaden würfeln)$/)
+      await find(/^(7D10|7W10)$/)
+      assert.equal(await review.count(),0)
+      await throwDice()
+      proposed = Number((await find(/^\d+ (damage|Schaden)$/)).text.split(' ')[0])
+      assert.equal(await review.count(),0)
+      console.log('PASS distinct Android damage throw after a hit')
+    }
+    await tap(/^(Send result|Ergebnis senden)$/)
+  }
   await review.waitFor()
   await review.click()
   const modal = gm.locator('#editor')
   assert.match(await modal.innerText(),/Mara Falk → Wolf 2 · Revolver/)
+  if (proposed != null) assert.equal(await modal.locator('[name=amount]').inputValue(),String(proposed))
   await click(modal,'Confirm attack')
   await find(/^(Attack confirmed|Angriff bestätigt)$/)
   await tap(/^(Acknowledge|Verstanden)$/)
@@ -42,8 +67,15 @@ export async function browserCombat(gm,guest,other) {
   await modal.locator('[name=shared]').selectOption({label:'Finn'})
   await click(modal,'Queue attacks')
   await click(gm,'Resolve')
+  assert.equal(await modal.locator('[name=hit]').inputValue(),'')
+  await modal.locator('[data-do=rollhit]').click()
+  assert.ok(+await modal.locator('[name=hit]').inputValue() >= 1)
   await input(modal,'hp',81)
   await input(modal,'hit',38)
+  await modal.getByLabel('Adjust damage after rolling').check()
+  await input(modal,'total',9)
+  assert.ok(await button(modal,'Confirm action').isDisabled())
+  await modal.getByLabel('Adjust damage after rolling').uncheck()
   await click(modal,'Ask player to parry')
   await panel.getByText('Parry requested').waitFor()
   assert.ok(await other.locator('#playerCombat').isHidden())
@@ -90,16 +122,49 @@ export async function browserCombat(gm,guest,other) {
   assert.match(await wolf.innerText(),/30\/30 HP/)
   await click(gm,'Offer attack')
   await panel.getByText('Choose your attack').waitFor()
+  await guest.evaluate(()=>{
+    const original = crypto.getRandomValues.bind(crypto)
+    window.draws = 0
+    crypto.getRandomValues = values => {
+      if (!(values instanceof Uint16Array)) return original(values)
+      values[0] = [37,3,6,99,37][window.draws++]
+      return values
+    }
+  })
+  await panel.locator('[name=preset]').selectOption({label:'Knife'})
+  await input(panel,'value',90)
+  await click(panel,'Roll attack')
+  assert.equal(await guest.evaluate(()=>window.draws),1)
+  assert.equal(await button(gm,'Review attack').count(),0)
+  assert.match(await panel.innerText(),/Hit · D100 38 \/ 90/)
+  await guest.locator('#language').selectOption('de')
+  assert.match(await panel.innerText(),/Treffer · W100 38 \/ 90/)
+  assert.equal(await guest.evaluate(()=>window.draws),1)
+  await click(panel,'Schaden würfeln · 2W10')
+  assert.equal(await guest.evaluate(()=>window.draws),3)
+  assert.match(await guest.locator('#combatNotice').textContent(),/2W10 \[4, 7\]/)
+  await click(gm,'Review attack')
+  assert.match(await modal.innerText(),/Digital · D100/)
+  assert.equal(await modal.locator('[name=amount]').inputValue(),'11')
+  await click(modal,'Cancel')
+  await click(gm,'Cancel attack')
+  await guest.locator('#language').selectOption('en')
+  await click(gm,'Offer attack')
   await input(panel,'value',90)
   await click(panel,'Roll attack')
   await click(gm,'Review attack')
-  assert.match(await modal.innerText(),/Digital · D100/)
+  assert.equal(await guest.evaluate(()=>window.draws),4)
+  assert.equal(await modal.locator('[name=amount]').inputValue(),'0')
   await click(modal,'Cancel')
   await click(gm,'Cancel attack')
   assert.match(await wolf.innerText(),/30\/30 HP/)
   await click(gm,'Offer attack')
   await panel.getByText('Choose your attack').waitFor()
+  await input(panel,'value',90)
+  await click(panel,'Roll attack')
+  await panel.getByText(/Roll damage/).waitFor()
   await click(gm,'Next turn')
   await panel.waitFor({state:'hidden'})
+  assert.equal(await guest.evaluate(()=>window.draws),5)
   console.log('PASS private browser parry, damage acknowledgement, visible targets, weapon, GM adjustment, undo and cancellation')
 }

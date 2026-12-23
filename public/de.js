@@ -424,7 +424,7 @@ export const de = {
   'Attacker in blood rage ×2': 'Angreifer im Blutrausch ×2',
   'Tough skin ÷2': 'Lederhaut ÷2',
   'Defender in blood rage ×2': 'Verteidiger im Blutrausch ×2',
-  'Use final damage instead': 'Endgültigen Schaden eingeben',
+  'Adjust damage after rolling': 'Schaden nach dem Wurf anpassen',
   'Final total · all effects included': 'Endwert · alle Effekte enthalten',
   'Resolve attack': 'Angriff auswerten',
   'Check the refreshed preview and confirm again.': 'Prüfe die aktualisierte Vorschau und bestätige erneut.',

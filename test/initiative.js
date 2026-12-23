@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createLobby } from '../server.js'
 import { discovery } from '../discovery.js'
-import { adb, prepare, find, tap, toggleShare, screen } from './device.js'
+import { adb, prepare, find, tap, toggleShare, screen, throwDice } from './device.js'
 import { browserCombat, androidAttack } from './player-combat.js'
 
 const legacy = process.argv.includes('--legacy')
@@ -107,6 +107,10 @@ try {
         await tap(/^Digital$/)
       }
       await tap(/^(Roll initiative|Initiative würfeln)$/)
+      if (process.argv.includes('--tray')) {
+        await throwDice()
+        await tap(/^(Send result|Ergebnis senden)$/)
+      }
     }
     await button(turn('Mara Falk'),'Correct').waitFor()
     const value=await turn('Mara Falk').locator('b').innerText()

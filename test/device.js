@@ -33,6 +33,11 @@ export async function tap(pattern) {
   await adb('shell', 'input', 'tap', String(x), String(y))
 }
 
+export async function throwDice() {
+  await tap(/^(Throw|Werfen)$/)
+  await delay(1900)
+}
+
 export async function toggleShare() {
   const button = (await screen()).find(({ checkable }) => checkable)
   if (!button) throw Error('Missing sheet switch')

@@ -1,3 +1,11 @@
+# Separate attack and damage rolls
+
+Use `npm run test:initiative` for the browser checks. With Hero Dossier 0.7.2 installed on a disposable Android emulator, set the two environment variables described below and run `npm run test:android-tray`. The latter command exercises digital initiative and attacks with the dice tray. The earlier `test:android-modes` command targets Hero Dossier 0.7.1.
+
+- Chromium held a digital D100 hit across a language change. No damage dice were generated until the player chose **Roll damage**. The D10s were 4 and 7 and the GM saw 11. A critical miss generated no damage dice. The GM cancelled another pending hit by advancing the turn.
+- Opening an NPC attack left its D100 empty. Entering a final damage adjustment alone could not confirm the action without the weapon's damage dice.
+- The Android 16 emulator connected directly with a browser GM, two browser guests and a paper seat. The initiative result matched at both ends. A missed attack went straight to review. On a hit, the GM received no completed attack until the player threw seven separate D10s together and sent the result. The proposed damage matched the GM review.
+
 # Game mode verification
 
 Master Mind 0.3.2 and the signed Hero Dossier 0.7.1 release build passed the following local checks. Run the browser checks below with Playwright Chromium installed. For the last command, install the APK on a disposable Android emulator with the example character available. Set `ANDROID_SERIAL` to that emulator and `TEST_HOST` to a trusted LAN address reachable from the emulator.
