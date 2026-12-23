@@ -60,7 +60,11 @@ export async function workspace(seats,roll,show,setTableMode,log) {
         const saved = new Date()
         label(status, () => t('Saved') + ' · ' + saved.toLocaleTimeString(language))
       }
-    } catch (error) { if (n === generation) failure(knownError(error, 'Storage unavailable')) }
+      return true
+    } catch (error) {
+      if (n === generation) failure(knownError(error, 'Storage unavailable'))
+      return false
+    }
   }
   function change() {
     if (book) {
@@ -108,12 +112,14 @@ export async function workspace(seats,roll,show,setTableMode,log) {
       <small>${esc(byId(item.scenes,item.current).title)} · ${time(item.updated)} · ${modeName(item.source)}</small></div>
       ${line(btn(isRun ? t('Continue') : t('Edit'),'open',item.id,''),
       isRun ? '' : btn(t('Start run'),'run',item.id),btn(t('Duplicate'),'duplicate',item.id),
-      btn(isRun ? t('GM backup') : t('Export template'),'export',item.id))}</div>`
+      btn(isRun ? t('GM backup') : t('Export template'),'export',item.id),
+      btn(t('Delete'),'deleteBook',item.id,'outline danger'))}</div>`
   }
+  const campaignRuns = c => books.filter(b => b.campaign === c.id)
   function library() {
     const list = order()
     const runCount = c => {
-      const count = books.filter(b => b.campaign === c.id).length
+      const count = campaignRuns(c).length
       return count === 1 ? t('1 run') : t('{0} runs', count)
     }
     return `<div class="modeDefaults">${modeOptions(defaultMode)}
@@ -131,10 +137,50 @@ export async function workspace(seats,roll,show,setTableMode,log) {
         ${line(btn(t('Play example'),'playExample','',''),btn(t('Edit a copy'),'sample'))}</div>
       </section></div><div>
       <section class="card">${heading(t('Campaigns'),btn(t('+ New'),'campaign'))}
-      ${campaigns.map(c => `<div class="entry"><div><h3>${esc(c.title)}</h3><small>${esc(c.setting)} · ${runCount(c)}</small></div>${btn(t('Edit'),'campaign',c.id)}</div>`).join('') ||
+      ${campaigns.map(c => `<div class="entry"><div><h3>${esc(c.title)}</h3><small>${c.setting ? esc(c.setting)+' · ' : ''}${runCount(c)}</small></div>
+        ${line(btn(t('Edit'),'campaign',c.id),btn(t('Delete'),'deleteCampaign',c.id,'outline danger'))}</div>`).join('') ||
       `<p>${t('Group runs under one setting and keep campaign notes.')}</p>`}</section>
       <section class="card"><h3>${t('Local library')}</h3><p>${t('Saved in this browser at')} <strong>${esc(location.origin)}</strong>. ${t('Export a GM backup after each session. Backups and templates include private notes.')}</p></section>
       </div></div>`
+  }
+  function deleteEntry(list, key) {
+    const item = byId(list,key)
+    if (book || !item) return
+    const isCampaign = list === campaigns
+    const linked = isCampaign ? campaignRuns(item) : []
+    const template = item.type === 'template'
+    const title = isCampaign ? t('Delete campaign?') : template ? t('Delete template?') : t('Delete adventure?')
+    const effect = isCampaign ? t('This deletes the campaign and its private notes.') :
+      template ? t('This deletes the template. Runs already started from it are kept.') :
+      t('This deletes the adventure, including its scenes, notes and progress.')
+    const keep = linked.length === 1 ? t('1 run will remain as a one-shot.') :
+      linked.length ? t('{0} runs will remain as one-shots.',linked.length) : ''
+    const form = edit(title,`<h3>${esc(item.title)}</h3><p>${effect}</p>${keep ? `<p>${keep}</p>` : ''}`,
+      () => { remove(); return false },t('Delete permanently'),form => {
+        form.className = 'deleteEntry'
+        form.querySelector('.tools [data-cancel]').autofocus = true
+      })
+    async function remove() {
+      const index = list.indexOf(item)
+      if (form.inert || index < 0) return
+      const box = form.closest('dialog')
+      form.inert = true
+      box.oncancel = e => e.preventDefault()
+      // Keep the dialog open until the library and all campaign links commit together.
+      list.splice(index,1)
+      for (const run of linked) run.campaign = ''
+      const saved = await save()
+      box.oncancel = null
+      form.inert = false
+      if (!saved) {
+        list.splice(index,0,item)
+        for (const run of linked) run.campaign = item.id
+        form.querySelector('[role=alert]').textContent = t('Nothing was deleted.')+' '+t(failureReason)
+        return
+      }
+      box.close()
+      draw()
+    }
   }
   function setMode(source) {
     if (!modeIds.includes(source)) throw Error('Choose a game mode.')
@@ -320,6 +366,7 @@ export async function workspace(seats,roll,show,setTableMode,log) {
     sample: () => open({ ...example(), source:defaultMode },true),
     playExample: () => open({ ...example(), type:'run', source:defaultMode },true),
     campaign: key => editCampaign(byId(campaigns,key)),
+    deleteBook: key => deleteEntry(books,key), deleteCampaign: key => deleteEntry(campaigns,key),
     retry: save, restore: () => el('restore').click(), export: key => download(byId(books,key)),
     home: () => open(), open: key => open(byId(books,key)), run: key => editBook(byId(books,key),'run'),
     duplicate: key => { const b=byId(books,key); open(copyBook(b,b.title.slice(0,110)+t(' · Copy')),true) },

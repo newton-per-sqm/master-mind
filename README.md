@@ -61,6 +61,14 @@ The library saves in IndexedDB in the GM's browser. Wait for **Saved** before cl
 
 Runs remember scenes, clues, NPCs, local seat labels, confirmed initiative, rounds, turns, queued attacks and damage decisions. Connections, invitation secrets, player roll history, live sheets and current player HP are transient. When returning, use **Seat** to re-enter current values or link each returning connection explicitly. The player chooses whether to share again. Request missing initiative results individually. Confirmed damage is never replayed.
 
+## Delete a library entry
+
+In the adventure library, choose **Delete** next to a saved adventure, template or campaign. Check the name and select **Delete permanently** to confirm. Export a backup first if you may want to restore the adventure later.
+
+- Deleting a run removes its scenes, notes and progress. Its campaign and other runs stay in the library.
+- Deleting a template keeps all runs already started from it.
+- Deleting a campaign removes its private notes. The confirmation shows how many linked runs will remain as standalone adventures. Their progress stays intact.
+
 ## Invite the party
 
 In **Connected play**, open **Table & rolls**. The first visit opens a temporary lobby. A localhost invitation only works on that computer.

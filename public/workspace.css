@@ -36,6 +36,11 @@ body:has(#adventureTab) main,body:has(#adventureTab) header {width:min(1220px,94
 .sample p {margin-top:7px}
 .entry,.turn,.group,.npc+ .npc,#adventurePanel details {border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
 .entry h3 {margin-top:5px}
+.entry button.danger {color:#963622;border-color:#dfbcb3}
+.entry button.danger:hover {background:#fff1ec;border-color:#ae5945}
+#editor .deleteEntry .tools {justify-content:flex-end;flex-direction:row-reverse;gap:10px}
+#editor .deleteEntry button:not([type]) {background:#963622}
+#editor .deleteEntry button:not([type]):hover {background:#742818}
 .turn {margin-top:12px;padding-top:12px}
 .turn b {border-radius:8px;background:#e6eee6;color:#184b3e;font:600 19px Georgia,serif;padding:5px 10px}
 .turn.now {margin:14px -9px 0;border:1px solid #c5aa78;background:#fcf5e6;border-radius:12px;padding:10px}
